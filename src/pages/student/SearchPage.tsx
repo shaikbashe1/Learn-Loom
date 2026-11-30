@@ -34,7 +34,7 @@ export default function SearchPage() {
       try {
         const [postsSnap, profilesSnap] = await Promise.all([
           getDocs(collection(db, 'forum_posts')),
-          getDocs(collection(db, 'profiles'))
+          getDocs(collection(db, 'public_profiles'))
         ]);
         
         const profilesData = profilesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));

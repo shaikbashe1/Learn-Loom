@@ -43,7 +43,7 @@ export function useUsernameAvailability(username: string, initialUsername?: stri
 
     setStatus('checking');
     const q = query(
-      collection(db, 'profiles'),
+      collection(db, 'public_profiles'),
       where('username', '==', debounced),
       limit(1)
     );

@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { CollegeForm, AssignAdminForm } from '@/components/college/CollegeForms';
+import { Link } from 'react-router-dom';
 
 interface Organization {
   id: string;
@@ -104,6 +106,8 @@ export default function AdminOrganizationsPage() {
           </div>
         </section>
 
+        <CollegeForm onCreated={fetchOrgs} />
+
         {/* Organizations Grid */}
         <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {loading ? (
@@ -169,6 +173,21 @@ export default function AdminOrganizationsPage() {
                   )}
                 </div>
                 
+                {org.status === 'approved' && (
+                  <div className="relative z-10 flex flex-col gap-2 mb-3">
+                    <AssignAdminForm organizationId={org.id} />
+                    <Link to={`/college/dashboard?org=${org.id}`} className="text-xs font-bold text-primary hover:underline">
+                      Dashboard
+                    </Link>
+                    <Link to={`/college/faculty?org=${org.id}`} className="text-xs font-bold text-primary hover:underline">
+                      Manage faculty
+                    </Link>
+                    <Link to={`/college/students?org=${org.id}`} className="text-xs font-bold text-primary hover:underline">
+                      Manage students
+                    </Link>
+                  </div>
+                )}
+
                 <div className="flex gap-3 border-t border-border pt-5 mt-2 relative z-10">
                   {org.status !== 'approved' && (
                     <Button 

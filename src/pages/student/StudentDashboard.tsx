@@ -1,3 +1,4 @@
+import { MasteryCard } from '@/components/progress/MasteryCard';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '@/components/layouts/AppLayout';
@@ -171,6 +172,8 @@ export default function StudentDashboard() {
             </Link>
           </div>
         </section>
+
+        <MasteryCard />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           

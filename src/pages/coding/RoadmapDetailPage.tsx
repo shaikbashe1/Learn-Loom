@@ -60,7 +60,7 @@ export default function RoadmapDetailPage() {
 
         if (user) {
           const subQ = query(
-            collection(db, 'submissions'),
+            collection(db, 'coding_submissions'),
             where('user_id', '==', user.uid),
             where('verdict', '==', 'Accepted')
           );

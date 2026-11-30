@@ -6,7 +6,7 @@ import { validateRoadmapOutput } from './_shared/validate-course';
 
 const GATEWAY_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 
-export default async function handler(req: Request) {
+async function handler(req: Request) {
   if (req.method === 'OPTIONS') {
     return new Response(null, {
       status: 204,
@@ -147,3 +147,6 @@ Rules:
     });
   }
 }
+
+// Named exports are how Vercel recognises web-style (Request/Response) handlers.
+export { handler as POST, handler as OPTIONS };

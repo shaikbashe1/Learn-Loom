@@ -2,7 +2,7 @@ import { Client } from 'pg';
 import dotenv from 'dotenv';
 dotenv.config();
 
-const connectionString = 'postgresql://postgres:8333094992%40Bb@db.uxyxekustlfhzytgdbfs.supabase.co:5432/postgres';
+const connectionString = process.env.DATABASE_URL;
 const client = new Client({ connectionString });
 
 async function seed() {

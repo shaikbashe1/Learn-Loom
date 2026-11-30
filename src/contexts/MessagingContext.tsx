@@ -1,3 +1,4 @@
+import { getPublicProfile } from '@/lib/publicProfile';
 import {
   createContext,
   useContext,
@@ -118,10 +119,8 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
       const profilesData: Record<string, any> = {};
       
       await Promise.all(otherUserIds.map(async (uid) => {
-         const docSnap = await getDoc(doc(db, 'profiles', uid));
-         if (docSnap.exists()) {
-            profilesData[uid] = docSnap.data();
-         }
+         const found = await getPublicProfile(uid);
+         if (found) profilesData[uid] = found;
       }));
       
       othersData.forEach(p => {

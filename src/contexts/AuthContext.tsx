@@ -13,6 +13,7 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { Profile } from '@/types/types';
 import { toast } from 'sonner';
+import { syncPublicProfile } from '@/lib/publicProfile';
 
 export async function getProfile(userId?: string): Promise<Profile | null> {
   if (!userId) return null;
@@ -119,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const data = await getProfile(firebaseUser.uid);
         setProfile(applyRoleOverride(firebaseUser, data));
+        if (data) void syncPublicProfile(firebaseUser.uid, data);
         
         if (shouldShowLoading) {
           setLoading(false);
@@ -136,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) { setProfile(null); return; }
     const profileData = await getProfile(user.uid);
     setProfile(applyRoleOverride(user, profileData));
+    if (profileData) await syncPublicProfile(user.uid, profileData);
   };
 
   const signInWithGoogle = async (): Promise<{ error: Error | null }> => {

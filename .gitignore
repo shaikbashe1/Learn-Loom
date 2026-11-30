@@ -62,3 +62,6 @@ temp_*.json
 temp_*.js
 historical_context.txt
 build_full.log
+deploy-backups/
+
+.vercel

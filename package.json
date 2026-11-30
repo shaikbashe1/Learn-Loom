@@ -6,8 +6,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "tsc -p tsconfig.check.json && npx biome lint src",
+    "lint": "tsc -p tsconfig.check.json && tsc -p api/tsconfig.json && npx biome lint src",
     "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only firestore,auth --project demo-quovexi \"vitest run --config vitest.rules.config.ts\"",
     "seed": "node seed-courses.mjs",
     "predeploy": "npm run build",
     "deploy": "cmd.exe /c \"copy dist\\index.html dist\\404.html && gh-pages -d dist\""
@@ -53,7 +54,7 @@
     "embla-carousel-react": "^8.6.0",
     "eventsource-parser": "^3.0.6",
     "firebase": "^12.16.0",
-    "firebase-admin": "^14.2.0",
+    "firebase-admin": "^13.10.0",
     "input-otp": "^1.4.2",
     "ky": "^1.13.0",
     "lucide-react": "^0.576.0",
@@ -86,6 +87,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.5",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",

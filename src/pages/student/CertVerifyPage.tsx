@@ -1,3 +1,4 @@
+import { getPublicProfile } from '@/lib/publicProfile';
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
@@ -64,10 +65,7 @@ export default function CertVerifyPage() {
         // Get profile
         let profileData: any = null;
         if (certData.user_id) {
-          const profileDoc = await getDoc(doc(db, 'profiles', certData.user_id));
-          if (profileDoc.exists()) {
-            profileData = profileDoc.data();
-          }
+          profileData = await getPublicProfile(certData.user_id);
         }
 
         // Get course

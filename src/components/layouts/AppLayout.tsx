@@ -1,3 +1,4 @@
+import { isSuperAdmin, normalizeRole } from '@/lib/roles';
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
@@ -65,6 +66,8 @@ const studentNavItems = [
       { label: 'My Submissions', path: '/coding/submissions' },
     ]
   },
+  { label: 'Assessments',     path: '/assessments',  icon: GraduationCap },
+  { label: 'Progress',        path: '/progress',     icon: Trophy },
   { label: 'Assignments',     path: '/assignments',  icon: FileText },
   { label: 'Community',       path: '/community',    icon: Users },
   { label: 'Messages',        path: '/messages',     icon: MessageSquare },
@@ -76,6 +79,9 @@ const studentNavItems = [
 
 const adminNavItems = [
   { label: 'Admin Dashboard', path: '/admin',               icon: LayoutDashboard },
+  { label: 'Colleges',        path: '/admin/organizations', icon: Users },
+  { label: 'Question Bank',   path: '/admin/questions',     icon: FileText },
+  { label: 'Assessments',     path: '/admin/assessments',   icon: GraduationCap },
   { label: 'Review Drafts',   path: '/admin/courses/drafts', icon: FileText },
   { label: 'Modular Learning', path: '/admin/mls',          icon: Layers },
   { label: 'Manage Courses',  path: '/admin/courses',       icon: BookOpen },
@@ -272,7 +278,19 @@ interface SidebarContentProps {
 function SidebarContent({ isAdmin, isCollapsed, onToggleCollapse, onClose }: SidebarContentProps) {
   const { signOut, profile } = useAuth();
   const navigate = useNavigate();
-  const navItems = isAdmin ? adminNavItems : studentNavItems;
+  const navItems = isAdmin ? adminNavItems
+    : normalizeRole(profile?.role) === 'COLLEGE_ADMIN'
+      ? [
+          { label: 'College Dashboard', path: '/college/dashboard', icon: LayoutDashboard },
+          { label: 'College Students', path: '/college/students', icon: Users },
+          { label: 'College Faculty', path: '/college/faculty', icon: Users },
+          { label: 'College Questions', path: '/college/questions', icon: FileText },
+          { label: 'College Assessments', path: '/college/assessments', icon: GraduationCap },
+          ...studentNavItems,
+        ]
+      : normalizeRole(profile?.role) === 'FACULTY' && profile?.organization_id
+        ? [{ label: 'My Classes', path: '/college/dashboard', icon: Users }, ...studentNavItems]
+        : studentNavItems;
   const { isInstallable, installApp } = usePWAInstall();
 
   const handleSignOut = async () => {
@@ -381,7 +399,7 @@ export function AppLayout({ children, isAdmin: isAdminProp, fullWidth, noFooter 
     }
   };
 
-  const isAdmin = isAdminProp ?? (profile?.role === 'admin' || profile?.role === 'super_admin' || profile?.role === 'org_admin');
+  const isAdmin = isAdminProp ?? isSuperAdmin(profile?.role);
   const credits = profile?.credits ?? 0;
   const streak = profile?.streak_days ?? 0;
 

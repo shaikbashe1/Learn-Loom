@@ -1,3 +1,4 @@
+import { getPublicProfile } from '@/lib/publicProfile';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AppLayout } from '@/components/layouts/AppLayout';
@@ -106,8 +107,7 @@ function ModuleDiscussionBoard({ courseId, moduleId, currentUserId }: ModuleDisc
       if (data && data.length > 0) {
         const uids = Array.from(new Set(data.map((d: any) => d.user_id)));
         const profs = await Promise.all(uids.map(async (uid: any) => {
-          const d = await getDoc(doc(db, 'profiles', uid));
-          return { id: d.id, ...d.data() };
+          return { id: uid, ...(await getPublicProfile(uid as string)) };
         }));
         const pMap = new Map(profs?.map(p => [p.id, p]) ?? []);
         setPosts(data.map(p => ({ ...p, profiles: pMap.get(p.user_id) as any })));
@@ -142,8 +142,7 @@ function ModuleDiscussionBoard({ courseId, moduleId, currentUserId }: ModuleDisc
       if (data && data.length > 0) {
         const uids = Array.from(new Set(data.map((r: any) => r.user_id)));
         const profs = await Promise.all(uids.map(async (uid: any) => {
-          const d = await getDoc(doc(db, 'profiles', uid));
-          return { id: d.id, ...d.data() };
+          return { id: uid, ...(await getPublicProfile(uid as string)) };
         }));
         const pMap = new Map(profs?.map(p => [p.id, p]) ?? []);
         setReplies(data.map(r => ({ ...r, profiles: pMap.get(r.user_id) as any })));

@@ -1,12 +1,15 @@
 {
+  "framework": "vite",
+  "installCommand": "npm install --legacy-peer-deps",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/*.ts": { "maxDuration": 60 }
+  },
   "rewrites": [
-    { "source": "/api/piston/:match*", "destination": "http://20.193.241.97:2000/api/v2/:match*" },
-    { "source": "/((?!api/.*).*)", "destination": "/index.html" }
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
-  "crons": [
-    {
-      "path": "/api/cron-scrape",
-      "schedule": "0 0 * * *"
-    }
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ]
 }

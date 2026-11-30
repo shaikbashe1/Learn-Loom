@@ -24,7 +24,7 @@ export default function PublicProfilePage() {
       if (!id) return;
       try {
         setLoading(true);
-        const profileRef = doc(db, 'profiles', id);
+        const profileRef = doc(db, 'public_profiles', id);
         const profileSnap = await getDoc(profileRef);
 
         if (!profileSnap.exists()) {

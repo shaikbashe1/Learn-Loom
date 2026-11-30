@@ -3,62 +3,60 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AppLayout } from '@/components/layouts/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { db, storage } from '@/db/firebase';
-import { collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db } from '@/db/firebase';
+import { runCode, submitCode } from '@/services/codeRunner';
+import { LANGUAGES, LEVELS, type Language } from '../../../api/_shared/coding';
+import { collection, doc, getDoc, getDocs, query, where, limit } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import Editor from '@monaco-editor/react';
 import { 
   Play, Terminal, CheckCircle2, XCircle, ArrowLeft,
-  Sparkles, Code2, Clock, Lightbulb, Loader2
+  Code2, Clock, Lightbulb, Loader2
 } from 'lucide-react';
-import type { DBCodingProblem, DBProblemTestcase } from '@/types/types';
+import type { DBCodingProblem } from '@/types/types';
 import ReactMarkdown from 'react-markdown';
 
-type Lang = 'python' | 'javascript' | 'java' | 'cpp';
-
-const LANG_MAP: Record<Lang, { id: number; name: string }> = {
-  python: { id: 71, name: 'Python (3.8.1)' },
-  javascript: { id: 63, name: 'JavaScript (Node.js 12.14.0)' },
-  java: { id: 62, name: 'Java (OpenJDK 13.0.1)' },
-  cpp: { id: 54, name: 'C++ (GCC 9.2.0)' }
+type Problem = DBCodingProblem & {
+  input_format?: string;
+  output_format?: string;
+  examples?: { input: string; output: string }[];
 };
 
+const starterFor = (problem: Problem | null, language: Language) =>
+  problem?.starter_code?.[language] ?? LANGUAGES[language].starter;
+
 export default function ProblemPage() {
-  const { id } = useParams<{ id: string }>(); // This is actually the slug
+  const { id } = useParams<{ id: string }>(); // A slug, or a document id from older links
   const navigate = useNavigate();
   const { user } = useAuth();
   
-  const [problem, setProblem] = useState<DBCodingProblem | null>(null);
-  const [testcases, setTestcases] = useState<DBProblemTestcase[]>([]);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(true);
   const [renderError, setRenderError] = useState<string | null>(null);
   
-  const [language, setLanguage] = useState<Lang>('python');
+  const [language, setLanguage] = useState<Language>('python');
+  const [stdin, setStdin] = useState('');
   const [code, setCode] = useState('');
   
   const [isRunning, setIsRunning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [output, setOutput] = useState<{ status: string; stdout: string; time?: string; memory?: string } | null>(null);
+  const [output, setOutput] = useState<{ status: string; stdout: string; time?: string } | null>(null);
   const [activeTab, setActiveTab] = useState<'description' | 'hints'>('description');
-  const [aiHint, setAiHint] = useState<string | null>(null);
-  const [generatingHint, setGeneratingHint] = useState(false);
-
   useEffect(() => {
     const fetchProblem = async () => {
       try {
         if (!id) return;
-        const q = query(collection(db, 'coding_problems'), where('slug', '==', id));
-        const querySnapshot = await getDocs(q);
-          
-        if (querySnapshot.empty) {
+        const bySlug = await getDocs(query(collection(db, 'coding_problems'), where('slug', '==', id), limit(1)));
+        // Daily challenge, contests, roadmaps and submissions link by document id.
+        const probDoc = bySlug.empty ? await getDoc(doc(db, 'coding_problems', id)) : bySlug.docs[0];
+
+        if (!probDoc.exists()) {
           toast.error('Problem not found');
           navigate('/coding/practice');
           return;
         }
         
-        const probDoc = querySnapshot.docs[0];
         const probData = { id: probDoc.id, ...probDoc.data() } as any;
         
         // Safely parse JSONB fields if they came back as strings
@@ -80,29 +78,12 @@ export default function ProblemPage() {
           company_tags: Array.isArray(parsedTags) ? parsedTags : [],
           constraints: Array.isArray(parsedConstraints) ? parsedConstraints : [],
           starter_code: typeof parsedStarter === 'object' && parsedStarter !== null ? parsedStarter : {},
-        } as DBCodingProblem;
+        } as Problem;
 
         setProblem(safeProbData);
         
-        const draftKey = `draft_code_${user?.uid}_${id}_${language}`;
-        const savedDraft = localStorage.getItem(draftKey);
-        
-        if (savedDraft) {
-          setCode(savedDraft);
-        } else if (safeProbData.starter_code && safeProbData.starter_code[language]) {
-          setCode(safeProbData.starter_code[language]);
-        } else {
-          setCode('# Write your code here\n');
-        }
-
-        // Fetch testcases
-        const tcQuery = query(collection(db, 'problem_testcases'), where('problem_id', '==', probData.id));
-        const tcSnapshot = await getDocs(tcQuery);
-          
-        if (!tcSnapshot.empty) {
-          const tcData = tcSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-          setTestcases(tcData as DBProblemTestcase[]);
-        }
+        setStdin(probData.examples?.[0]?.input ?? '');
+        setCode(localStorage.getItem(`draft_code_${user?.uid}_${id}_python`) ?? starterFor(safeProbData, 'python'));
       } catch (err: any) {
         setRenderError(err.message || 'Failed to load problem');
       } finally {
@@ -111,100 +92,40 @@ export default function ProblemPage() {
     };
     
     fetchProblem();
-  }, [id, navigate, language, user?.uid]);
+  }, [id, navigate, user?.uid]);
 
-  const handleLanguageChange = (lang: Lang) => {
+  const handleLanguageChange = (lang: Language) => {
     setLanguage(lang);
-    const draftKey = `draft_code_${user?.uid}_${id}_${lang}`;
-    const savedDraft = localStorage.getItem(draftKey);
-    
-    if (savedDraft) {
-      setCode(savedDraft);
-    } else if (problem?.starter_code && problem.starter_code[lang]) {
-      setCode(problem.starter_code[lang]);
-    } else {
-      setCode('# Write your code here\n');
-    }
+    setCode(localStorage.getItem(`draft_code_${user?.uid}_${id}_${lang}`) ?? starterFor(problem, lang));
   };
 
+  // Code runs and is judged on the server; the browser only displays the result.
   const executeCode = async (isSubmit: boolean = false) => {
     if (!problem || !code.trim()) return;
-    
     if (isSubmit) setIsSubmitting(true);
     else setIsRunning(true);
-    
     setOutput(null);
-    
+    const time = (ms: number | null) => (ms === null ? undefined : `${ms}ms`);
+
     try {
-      const langMap: Record<string, { language: string, version: string }> = {
-        'python': { language: 'python', version: '3.10.0' },
-        'javascript': { language: 'javascript', version: '18.15.0' },
-        'java': { language: 'java', version: '15.0.2' },
-        'cpp': { language: 'c++', version: '10.2.0' }
-      };
-
-      const runtime = langMap[language] || { language, version: '*' };
-      
-      const res = await fetch('https://emkc.org/api/v2/piston/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language: runtime.language,
-          version: runtime.version,
-          files: [{ content: code }],
-        })
-      });
-
-      if (!res.ok) throw new Error("Piston API Error");
-      
-      const data = await res.json();
-      const outputText = data.run?.output || data.compile?.output || 'No output';
-      const isError = data.run?.code !== 0 || data.compile?.code !== 0;
-
-      let finalStatus = isError ? "Compilation Error" : "Accepted";
-      
-      setOutput({
-        status: finalStatus,
-        stdout: outputText,
-        time: "45ms", // Piston doesn't guarantee accurate ms timing in output easily without parsing
-        memory: "12.4MB"
-      });
-
-      if (isSubmit && finalStatus === "Accepted" && user) {
-        await addDoc(collection(db, 'coding_submissions'), {
-          user_id: user.uid,
-          problem_id: problem.id,
-          source_code: code,
-          language: language,
-          verdict: finalStatus,
-          time_ms: 45,
-          memory_kb: 12400,
-          credits_awarded: (problem as any).credits || 10,
-          created_at: new Date().toISOString()
-        });
-        toast.success("Solution Accepted! XP & Progress Updated.");
-      } else if (isSubmit) {
-        toast.error("Submission failed. Check your logic.");
+      if (isSubmit) {
+        const r = await submitCode(problem.id, language, code);
+        const f = r.failure;
+        const detail = !f ? ''
+          : f.hidden ? `\nFailed on hidden test ${f.test}.`
+            : `\nTest ${f.test}${f.input ? `\nInput:\n${f.input}` : ''}${f.expected ? `\nExpected:\n${f.expected}` : ''}\nOutput:\n${f.output ?? ''}`;
+        setOutput({ status: r.status, stdout: `Passed ${r.passed} of ${r.total} test cases.${detail}`, time: time(r.timeMs) });
+        if (r.status === 'Accepted') toast.success('Solution accepted');
+        else toast.error(r.status);
+      } else {
+        const r = await runCode(problem.id, language, code, stdin);
+        setOutput({ status: r.status, stdout: r.output || '(no output)', time: time(r.timeMs) });
       }
     } catch (error) {
-      setOutput({ status: "Error", stdout: "Server execution failed." });
-      toast.error("Execution failed.");
+      setOutput({ status: 'Error', stdout: (error as Error).message });
     } finally {
       setIsRunning(false);
       setIsSubmitting(false);
-    }
-  };
-
-  const getAIHint = async () => {
-    setGeneratingHint(true);
-    setActiveTab('hints');
-    try {
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      setAiHint(`Looking at your ${language} code, consider the following:\n1. Your loop boundary might be off by one.\n2. Try using a HashMap to reduce the time complexity from O(n^2) to O(n).`);
-    } catch (e) {
-      toast.error("Failed to generate AI hint");
-    } finally {
-      setGeneratingHint(false);
     }
   };
 
@@ -250,7 +171,7 @@ export default function ProblemPage() {
               problem?.difficulty === 'Medium' ? 'bg-yellow-500/10 text-yellow-600' :
               'bg-red-500/10 text-red-500'
             }`}>
-              {problem?.difficulty || "Medium"}
+              {LEVELS[problem?.difficulty] ?? problem?.difficulty}
             </span>
           </div>
           <div className="flex items-center gap-3">
@@ -276,10 +197,10 @@ export default function ProblemPage() {
         </div>
 
         {/* Split Workspace */}
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden">
           
           {/* Left Pane: Problem Description */}
-          <div className="w-1/2 flex flex-col border-r border-outline-variant bg-surface overflow-hidden">
+          <div className="w-full lg:w-1/2 shrink-0 h-[60vh] lg:h-auto flex flex-col border-b lg:border-r border-outline-variant bg-surface overflow-hidden">
             <div className="flex border-b border-outline-variant bg-surface-container-lowest shrink-0">
               <button 
                 onClick={() => setActiveTab('description')}
@@ -295,8 +216,8 @@ export default function ProblemPage() {
                   activeTab === 'hints' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                <Sparkles className="w-4 h-4 text-tertiary" />
-                AI Mentor
+                <Lightbulb className="w-4 h-4 text-tertiary" />
+                Hints
               </button>
             </div>
             
@@ -304,6 +225,16 @@ export default function ProblemPage() {
               {activeTab === 'description' && (
                 <div className="prose prose-sm dark:prose-invert max-w-none prose-pre:bg-surface-container prose-pre:border prose-pre:border-outline-variant">
                   <ReactMarkdown>{problem?.description || "No description provided."}</ReactMarkdown>
+
+                  {problem.input_format && (<><h4>Input</h4><p className="whitespace-pre-wrap">{problem.input_format}</p></>)}
+                  {problem.output_format && (<><h4>Output</h4><p className="whitespace-pre-wrap">{problem.output_format}</p></>)}
+                  {problem.examples?.map((example, i) => (
+                    <div key={`${example.input}-${example.output}`}>
+                      <h4>Example {i + 1}</h4>
+                      <p>Input</p><pre>{example.input}</pre>
+                      <p>Output</p><pre>{example.output}</pre>
+                    </div>
+                  ))}
                   
                   {Array.isArray(problem?.company_tags) && problem.company_tags.length > 0 && (
                     <div className="mt-8 pt-6 border-t border-outline-variant">
@@ -332,52 +263,32 @@ export default function ProblemPage() {
               )}
 
               {activeTab === 'hints' && (
-                <div className="space-y-6">
-                  <div className="bg-tertiary/10 border border-tertiary/20 rounded-xl p-6 text-center">
-                    <Sparkles className="w-10 h-10 text-tertiary mx-auto mb-3" />
-                    <h3 className="text-lg font-bold text-on-surface mb-2">Stuck on a bug?</h3>
-                    <p className="text-on-surface-variant text-sm mb-4">
-                      Our Gemini-powered AI Mentor can analyze your current code and provide targeted hints without giving away the full answer.
-                    </p>
-                    <Button variant="outline" className="border-tertiary text-tertiary hover:bg-tertiary/10" onClick={getAIHint} disabled={generatingHint}>
-                      {generatingHint ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Lightbulb className="w-4 h-4 mr-2" />}
-                      {generatingHint ? "Analyzing Code..." : "Get AI Hint"}
-                    </Button>
-                  </div>
-
-                  {aiHint && (
-                    <div className="bg-surface-container rounded-xl p-5 border border-outline-variant">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Sparkles className="w-4 h-4 text-tertiary" />
-                        <span className="font-bold text-sm text-tertiary">Mentor Insight</span>
-                      </div>
-                      <div className="text-sm text-on-surface whitespace-pre-line leading-relaxed">
-                        {aiHint}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                Array.isArray(problem.hints) && problem.hints.length ? (
+                  <ol className="list-decimal pl-5 space-y-2 text-sm text-on-surface">
+                    {problem.hints.map((hint) => <li key={hint}>{hint}</li>)}
+                  </ol>
+                ) : <p className="text-sm text-on-surface-variant">This problem has no hints.</p>
               )}
             </div>
           </div>
 
           {/* Right Pane: Code Editor & Console */}
-          <div className="w-1/2 flex flex-col bg-[#1e1e1e] overflow-hidden">
+          <div className="w-full lg:w-1/2 shrink-0 h-[80vh] lg:h-auto flex flex-col bg-[#1e1e1e] overflow-hidden">
             {/* Editor Toolbar */}
             <div className="flex items-center justify-between px-4 py-2 bg-[#2d2d2d] border-b border-[#3d3d3d] h-12 shrink-0">
               <select
                 value={language}
-                onChange={(e) => handleLanguageChange(e.target.value as Lang)}
+                onChange={(e) => handleLanguageChange(e.target.value as Language)}
+                aria-label="Language"
                 className="bg-[#1e1e1e] text-white border border-[#3d3d3d] rounded px-2 py-1 text-sm font-mono outline-none focus:ring-1 focus:ring-primary"
               >
-                {Object.entries(LANG_MAP).map(([key, val]) => (
-                  <option key={key} value={key}>{val.name}</option>
+                {Object.entries(LANGUAGES).map(([key, val]) => (
+                  <option key={key} value={key}>{val.label}</option>
                 ))}
               </select>
               
               <div className="flex items-center gap-3 text-xs text-gray-400 font-mono">
                 <span><Clock className="w-3 h-3 inline mr-1" /> {problem?.time_limit_ms || 1000}ms</span>
-                <span>{problem?.memory_limit_mb || 256}MB</span>
               </div>
             </div>
 
@@ -406,6 +317,16 @@ export default function ProblemPage() {
               />
             </div>
 
+            <label className="px-4 py-2 bg-[#1e1e1e] border-t border-[#3d3d3d] text-xs text-gray-400 flex flex-col gap-1">
+              Input used by Run Code
+              <textarea
+                value={stdin}
+                onChange={(e) => setStdin(e.target.value)}
+                rows={2}
+                className="bg-[#121212] text-gray-200 font-mono rounded border border-[#3d3d3d] p-2 resize-y"
+              />
+            </label>
+
             {/* Output Console */}
             <div className={`border-t border-[#3d3d3d] bg-[#1e1e1e] transition-all duration-300 flex flex-col ${output ? 'h-64' : 'h-12'}`}>
               <div 
@@ -416,7 +337,7 @@ export default function ProblemPage() {
                   <Terminal className="w-4 h-4" />
                   Console {output && <span className={`ml-2 px-2 py-0.5 rounded text-xs ${
                     output.status === 'Accepted' ? 'bg-green-500/20 text-green-400' : 
-                    output.status === 'Idle' ? 'bg-gray-500/20 text-gray-400' :
+                    output.status === 'Idle' || output.status === 'Finished' ? 'bg-gray-500/20 text-gray-400' :
                     'bg-red-500/20 text-red-400'
                   }`}>{output.status}</span>}
                 </div>
@@ -429,18 +350,13 @@ export default function ProblemPage() {
               
               {output && (
                 <div className="flex-1 overflow-y-auto p-4 bg-[#121212] font-mono text-sm">
-                  {output.status === 'Accepted' ? (
-                    <div className="text-green-400 whitespace-pre-wrap">{output.stdout}</div>
-                  ) : output.status === 'Idle' ? (
-                    <div className="text-gray-400">{output.stdout}</div>
-                  ) : (
-                    <div className="text-red-400 whitespace-pre-wrap">{output.stdout}</div>
-                  )}
-                  
-                  {output.time && output.status === 'Accepted' && (
-                    <div className="mt-4 pt-4 border-t border-white/10 flex gap-6 text-gray-400 text-xs">
-                      <div>Runtime: <span className="text-white font-bold">{output.time}</span></div>
-                      <div>Memory: <span className="text-white font-bold">{output.memory}</span></div>
+                  <div className={`whitespace-pre-wrap break-words ${
+                    output.status === 'Accepted' ? 'text-green-400'
+                      : output.status === 'Idle' || output.status === 'Finished' ? 'text-gray-300' : 'text-red-400'
+                  }`}>{output.stdout}</div>
+                  {output.time && (
+                    <div className="mt-4 pt-4 border-t border-white/10 text-gray-400 text-xs">
+                      Runtime: <span className="text-white font-bold">{output.time}</span>
                     </div>
                   )}
                 </div>

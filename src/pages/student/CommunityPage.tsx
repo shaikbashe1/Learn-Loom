@@ -295,7 +295,7 @@ export default function CommunityPage() {
       // Load Author Profiles & Votes
       if (postList.length > 0) {
         const uids = Array.from(new Set(postList.map(p => p.user_id)));
-        const profilesSnap = await getDocs(collection(db, 'profiles'));
+        const profilesSnap = await getDocs(collection(db, 'public_profiles'));
         const pMap = new Map();
         profilesSnap.docs.forEach(d => {
           if (uids.includes(d.id)) {
@@ -352,7 +352,7 @@ export default function CommunityPage() {
 
       if (replyList.length > 0) {
         const uids = Array.from(new Set(replyList.map(r => r.user_id)));
-        const profilesSnap = await getDocs(collection(db, 'profiles'));
+        const profilesSnap = await getDocs(collection(db, 'public_profiles'));
         const pMap = new Map();
         profilesSnap.docs.forEach(d => {
           if (uids.includes(d.id)) {

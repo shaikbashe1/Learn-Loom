@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-const client = new Client({ connectionString: 'postgresql://postgres:8333094992%40Bb@db.uxyxekustlfhzytgdbfs.supabase.co:5432/postgres' });
+const client = new Client({ connectionString: process.env.DATABASE_URL });
 async function run() {
   await client.connect();
   try {

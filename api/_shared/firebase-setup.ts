@@ -33,6 +33,11 @@ function initializeFirebaseAdmin() {
     }
   }
 
+  // On Cloud Functions the platform supplies the project and its credentials.
+  if (!credential && (process.env.K_SERVICE || process.env.FUNCTION_TARGET)) {
+    return initializeApp();
+  }
+
   if (!credential) {
     console.warn('Firebase Admin is not configured properly. Missing service account credentials.');
     // To prevent Vercel 500 crash on module load, initialize with a dummy project ID

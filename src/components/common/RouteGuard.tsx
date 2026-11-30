@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { isSuperAdmin, homePathFor, canOpenCollegePath } from '@/lib/roles';
 
 interface RouteGuardProps { children: React.ReactNode; }
 
@@ -29,7 +30,7 @@ export function RouteGuard({ children }: RouteGuardProps) {
     const isAuthPage = ['/login', '/signup'].includes(location.pathname);
 
     // Strict RBAC: use database roles
-    const isAdminUser = profile?.role === 'super_admin' || profile?.role === 'admin';
+    const isAdminUser = isSuperAdmin(profile?.role);
 
     // First-time onboarding: a logged-in, non-admin user whose profile exists
     // but isn't completed is forced through the wizard before anything else.
@@ -38,7 +39,7 @@ export function RouteGuard({ children }: RouteGuardProps) {
     const onOnboarding = location.pathname === '/onboarding';
 
     if (user && isAuthPage) {
-      navigate(needsOnboarding ? '/onboarding' : (isAdminUser ? '/admin' : '/dashboard'), { replace: true });
+      navigate(needsOnboarding ? '/onboarding' : homePathFor(profile?.role, profile?.organization_id), { replace: true });
       return;
     }
 
@@ -55,11 +56,16 @@ export function RouteGuard({ children }: RouteGuardProps) {
 
     // Don't let a completed user sit on the wizard.
     if (user && onOnboarding && profile?.onboarding_completed) {
-      navigate(isAdminUser ? '/admin' : '/dashboard', { replace: true });
+      navigate(homePathFor(profile?.role, profile?.organization_id), { replace: true });
       return;
     }
 
     if (user && location.pathname.startsWith('/admin') && !isAdminUser) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+
+    if (user && location.pathname.startsWith('/college') && !canOpenCollegePath(profile?.role, location.pathname)) {
       navigate('/dashboard', { replace: true });
       return;
     }

@@ -1,89 +1,357 @@
 rules_version = '2';
 
+// Role model and tenant model: docs/architecture.md
+// Rules are OR-ed together, so never add a broad `match /{document=**}` read:
+// it would silently override every restriction below.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAuthenticated() {
-      return request.auth != null;
+
+    // ── Identity ─────────────────────────────────────────────────────────
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function myPath() { return /databases/$(database)/documents/profiles/$(request.auth.uid); }
+    function me() { return get(myPath()).data; }
+    function hasProfile() { return signedIn() && exists(myPath()); }
+    function active() { return hasProfile() && me().get('is_suspended', false) != true; }
+    function myRole() { return me().get('role', 'student'); }
+    function myOrg() { return me().get('organization_id', null); }
+
+    // Mirrors src/lib/roles.ts
+    function isSuperAdmin() { return active() && myRole() in ['super_admin', 'admin']; }
+    function isCollegeAdmin() { return active() && myRole() in ['college_admin', 'org_admin']; }
+    function isFaculty() { return active() && myRole() in ['faculty', 'instructor']; }
+
+    function inOrg(orgId) { return active() && orgId != null && myOrg() == orgId; }
+    function isCollegeAdminOf(orgId) { return isCollegeAdmin() && inOrg(orgId); }
+    function isFacultyOf(orgId) { return isFaculty() && inOrg(orgId); }
+
+    // ── Document ownership ───────────────────────────────────────────────
+    function ownsExisting(field) { return signedIn() && resource != null && resource.data.get(field, null) == uid(); }
+    function ownsNew(field) { return active() && request.resource.data.get(field, null) == uid(); }
+    function keepsOwner(field) { return ownsExisting(field) && ownsNew(field); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // Super admins manage the whole platform.
+    match /{document=**} {
+      allow read, write: if isSuperAdmin();
     }
-    
-    function isAdmin() {
-      return isAuthenticated() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) && 
-             get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
+
+    // ── Profiles ─────────────────────────────────────────────────────────
+    // Fields only a trusted party may set.
+    function protectedProfileFields() {
+      return ['id', 'role', 'organization_id', 'is_suspended', 'credits', 'streak_days',
+              'courses_completed', 'certificates_earned', 'roll_number', 'department_id',
+              'batch_id', 'section', 'assigned_class_ids', 'assigned_classes'];
+    }
+
+    // For college members these come from the college's records.
+    function collegeRecordUnchanged() {
+      return resource.data.get('organization_id', null) == null
+        || !changed().hasAny(['college_name', 'branch', 'year']
+             .toSet().intersection(resource.data.keys().toSet()));
     }
 
     match /profiles/{userId} {
-      allow read: if true;
-      allow write: if request.auth.uid == userId || isAdmin();
+      allow get: if signedIn() && (uid() == userId
+        || (resource != null && isCollegeAdminOf(resource.data.get('organization_id', null))));
+      // College admins must query with where('organization_id', '==', <their college>).
+      // Faculty have no direct access: api/analytics limits them to assigned classes.
+      allow list: if isCollegeAdminOf(resource.data.organization_id);
+
+      // Self sign-up always produces a public (no college) student.
+      allow create: if signedIn() && uid() == userId
+        && request.resource.data.role == 'student'
+        && request.resource.data.id == userId
+        && !request.resource.data.keys().hasAny(['organization_id', 'is_suspended', 'roll_number',
+              'department_id', 'batch_id', 'section', 'assigned_class_ids', 'assigned_classes', 'courses_completed',
+              'certificates_earned'])
+        && request.resource.data.get('credits', 0) == 0
+        && request.resource.data.get('streak_days', 0) == 0;
+
+      allow update: if signedIn() && uid() == userId && active()
+        && !changed().hasAny(protectedProfileFields())
+        && collegeRecordUnchanged();
+      // College admins manage members only through api/college-members, which
+      // checks roll-number uniqueness and writes the audit log.
     }
 
-    // Courses Collection — LOCKED (seeding complete)
-    match /courses/{courseId} {
-      allow read: if true;
-      allow write: if isAdmin();
+    // Display-only directory of users who do not belong to a college.
+    match /public_profiles/{userId} {
+      allow get: if true;
+      allow list: if signedIn();
+      allow create, update: if signedIn() && uid() == userId && active()
+        && myOrg() == null
+        && request.resource.data.get('role', 'student') == myRole()
+        && request.resource.data.get('credits', 0) == me().get('credits', 0)
+        && request.resource.data.get('streak_days', 0) == me().get('streak_days', 0)
+        && request.resource.data.keys().hasOnly(['full_name', 'username', 'avatar_url', 'role',
+              'bio', 'github_url', 'linkedin_url', 'portfolio_url', 'credits', 'streak_days',
+              'created_at']);
+      allow delete: if signedIn() && uid() == userId;
     }
 
-    match /user_course_enrollments/{enrollmentId} {
-      allow read: if isAuthenticated() && resource.data.user_id == request.auth.uid || isAdmin();
-      allow write: if isAuthenticated() && request.resource.data.user_id == request.auth.uid || isAdmin();
+    // ── Tenant data ──────────────────────────────────────────────────────
+    // Everything a college owns lives under its organization, so a request can
+    // only ever name one college and is checked against the caller's own.
+    match /organizations/{orgId} {
+      allow get: if inOrg(orgId);
+      // Creating, approving and deleting colleges is super-admin only.
+      allow update: if isCollegeAdminOf(orgId)
+        && !changed().hasAny(['status', 'slug', 'created_at']);
+
+      // Structure: readable by members, managed by the college admin.
+      match /departments/{docId} {
+        allow read: if inOrg(orgId);
+        allow write: if isCollegeAdminOf(orgId);
+      }
+      match /batches/{docId} {
+        allow read: if inOrg(orgId);
+        allow write: if isCollegeAdminOf(orgId);
+      }
+      match /classes/{classId} {
+        allow read: if inOrg(orgId);
+        allow write: if isCollegeAdminOf(orgId);
+      }
+
+      // College question bank. Students never read it directly.
+      match /questions/{questionId} {
+        allow read: if isCollegeAdminOf(orgId) || isFacultyOf(orgId);
+        allow create: if isCollegeAdminOf(orgId)
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.isGlobal == false
+          && request.resource.data.createdBy == uid()
+          && validQuestion(request.resource.data);
+        allow delete: if isCollegeAdminOf(orgId);
+      }
+      match /question_keys/{questionId} {
+        allow read, delete: if isCollegeAdminOf(orgId);
+        allow create: if isCollegeAdminOf(orgId)
+          && request.resource.data.keys().hasOnly(['answer', 'explanation']);
+      }
+
+      // Append-only, readable by the college admin.
+      match /audit_logs/{logId} {
+        allow read: if isCollegeAdminOf(orgId);
+        allow create: if (isCollegeAdminOf(orgId) || isFacultyOf(orgId))
+          && request.resource.data.actorId == uid()
+          && request.resource.data.organizationId == orgId
+          && request.resource.data.timestamp == request.time;
+      }
     }
 
-    match /subscriptions/{subscriptionId} {
-      allow read: if isAuthenticated() && resource.data.user_id == request.auth.uid || isAdmin();
-      allow write: if isAdmin();
+    // ── Question bank ────────────────────────────────────────────────────
+    function validQuestion(q) {
+      return q.type in ['MCQ', 'MSQ', 'NUMERICAL', 'TRUE_FALSE', 'CODING']
+        && q.difficulty in ['EASY', 'MEDIUM', 'HARD']
+        && q.question is string && q.question.size() > 0 && q.question.size() <= 5000
+        && !q.keys().hasAny(['answer', 'explanation']);
+    }
+    // Global bank: college staff may read questions, only super admins see keys
+    // or write (through the catch-all above).
+    match /questions/{questionId} { allow read: if isCollegeAdmin() || isFaculty(); }
+    match /exams/{examId} { allow read: if signedIn(); }
+
+    // ── Shared catalogue: signed-in read, super-admin write ──────────────
+    match /courses/{docId} { allow read: if true; }
+    match /leaderboard_view/{docId} { allow read: if true; }
+    match /course_modules/{docId} { allow read: if signedIn(); }
+    match /quizzes/{docId} { allow read: if signedIn(); }
+    // Known gap: answers ship to the client until grading moves server-side.
+    match /quiz_questions/{docId} { allow read: if signedIn(); }
+    match /grand_test_questions/{docId} { allow read: if signedIn(); }
+    match /assignments/{docId} { allow read: if signedIn(); }
+    match /coding_questions/{docId} { allow read: if signedIn(); }
+    match /coding_problems/{docId} { allow read: if signedIn(); }
+    match /problem_testcases/{docId} { allow read: if signedIn(); }
+    match /dart_questions/{docId} { allow read: if signedIn(); }
+    match /contests/{docId} { allow read: if signedIn(); }
+    match /contest_problems/{docId} { allow read: if signedIn(); }
+    match /daily_challenges/{docId} { allow read: if signedIn(); }
+    match /badges/{docId} { allow read: if signedIn(); }
+    match /coding_badges/{docId} { allow read: if signedIn(); }
+    match /roadmaps/{docId} { allow read: if signedIn(); }
+    match /roadmap_topics/{docId} { allow read: if signedIn(); }
+    match /roadmap_templates/{docId} { allow read: if signedIn(); }
+    match /roadmap_template_nodes/{docId} { allow read: if signedIn(); }
+    match /mls_tracks/{docId} { allow read: if signedIn(); }
+    match /mls_modules/{docId} { allow read: if signedIn(); }
+    match /mls_materials/{docId} { allow read: if signedIn(); }
+    match /mls_practice/{docId} { allow read: if signedIn(); }
+    match /subscription_plans/{docId} { allow read: if signedIn(); }
+    match /reward_configurations/{docId} { allow read: if signedIn(); }
+    match /ai_mentor_settings/{docId} { allow read: if signedIn(); }
+    match /piston_config/{docId} { allow read: if signedIn(); }
+
+    // ── Server-managed per-user records: owner reads, no client writes ───
+    match /subscriptions/{docId} { allow read: if ownsExisting('user_id'); }
+    match /user_subscriptions/{docId} { allow read: if ownsExisting('user_id'); }
+    match /payment_orders/{docId} { allow read: if ownsExisting('user_id'); }
+    match /rate_limits/{docId} { allow read: if ownsExisting('user_id'); }
+    match /submissions/{docId} { allow read: if ownsExisting('user_id'); }
+    match /user_badges/{docId} { allow read: if ownsExisting('user_id'); }
+    match /coding_user_badges/{docId} { allow read: if ownsExisting('user_id'); }
+    match /coding_progress/{docId} { allow read: if ownsExisting('user_id'); }
+    match /coding_statistics/{docId} { allow read: if ownsExisting('user_id'); }
+    match /coding_streaks/{docId} { allow read: if ownsExisting('user_id'); }
+
+    match /notifications/{docId} {
+      allow read: if ownsExisting('user_id');
+      allow update: if keepsOwner('user_id') && changed().hasOnly(['read']);
     }
 
-    match /activity_logs/{logId} {
-      allow read: if isAdmin();
-      allow write: if isAuthenticated() && request.resource.data.user_id == request.auth.uid;
+    // ── Learner-owned records ────────────────────────────────────────────
+    // A lookup of a record that does not exist yet must succeed, not error.
+    function readsOwn() { return signedIn() && (resource == null || resource.data.user_id == uid()); }
+
+    match /user_course_enrollments/{docId} {
+      allow read: if readsOwn() || (isFaculty() && myOrg() == null);
+      allow create: if ownsNew('user_id');
+      allow update: if keepsOwner('user_id');
+    }
+    match /user_module_progress/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id');
+      allow update: if keepsOwner('user_id');
+    }
+    match /mls_user_progress/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id');
+      allow update: if keepsOwner('user_id');
+    }
+    match /mls_bookmarks/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id');
+      allow delete: if ownsExisting('user_id');
+    }
+    match /activity_logs/{docId} { allow create: if ownsNew('user_id'); }
+    match /user_activity_logs/{docId} { allow create: if ownsNew('user_id'); }
+
+    // Known gap: score fields below are computed in the browser. Ownership is
+    // enforced here; score integrity needs server-side grading.
+    match /quiz_attempts/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id');
+      allow update: if keepsOwner('user_id');
+    }
+    match /assessment_attempts/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id');
+    }
+    // Written only by api/coding after judging on the server.
+    match /coding_submissions/{docId} { allow read: if readsOwn(); }
+    // Known gap: certificates are issued by the browser.
+    match /certificates/{docId} {
+      allow read: if signedIn();
+      allow create: if ownsNew('user_id');
     }
 
-    match /leaderboard_view/{userId} {
-      allow read: if true;
-      allow write: if false;
+    // Students submit; only an admin grades.
+    match /assignment_submissions/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id')
+        && request.resource.data.status == 'submitted'
+        && !request.resource.data.keys().hasAny(['score', 'feedback', 'graded_at']);
+      allow update: if keepsOwner('user_id')
+        && request.resource.data.status == 'submitted'
+        && !changed().hasAny(['score', 'feedback', 'graded_at', 'assignment_id']);
     }
 
-    match /notifications/{notificationId} {
-      allow read: if true;
-      allow write: if isAdmin();
+    // Standings are visible to participants; only an admin may change scores.
+    match /contest_participants/{docId} {
+      allow read: if signedIn();
+      allow create: if ownsNew('user_id') && request.resource.data.get('score', 0) == 0;
     }
 
-    match /forum_posts/{docId} { allow read: if true; allow write: if isAuthenticated(); }
-    match /forum_replies/{docId} { allow read: if true; allow write: if isAuthenticated(); }
-    match /forum_post_votes/{docId} { allow read: if true; allow write: if isAuthenticated(); }
-    match /forum_reply_votes/{docId} { allow read: if true; allow write: if isAuthenticated(); }
+    // ── AI roadmaps (children inherit the parent's owner) ────────────────
+    function ownsRoadmap(roadmapId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/user_roadmaps/$(roadmapId)).data.user_id == uid();
+    }
+    function ownsStage(stageId) {
+      return ownsRoadmap(get(/databases/$(database)/documents/roadmap_stages/$(stageId)).data.roadmap_id);
+    }
 
-    match /messages/{docId} { allow read, write: if isAuthenticated(); }
-    match /conversations/{docId} { allow read, write: if isAuthenticated(); }
-    match /conversation_participants/{docId} { allow read, write: if isAuthenticated(); }
-    match /mentor_conversations/{docId} { allow read, write: if isAuthenticated(); }
-    match /mentor_messages/{docId} { allow read, write: if isAuthenticated(); }
+    match /user_roadmaps/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id');
+      allow update: if keepsOwner('user_id');
+      allow delete: if ownsExisting('user_id');
+    }
+    match /roadmap_stages/{docId} {
+      allow read: if ownsRoadmap(resource.data.roadmap_id);
+      allow create: if ownsRoadmap(request.resource.data.roadmap_id);
+      allow update: if ownsRoadmap(resource.data.roadmap_id) && changed().hasOnly(['status']);
+    }
+    match /roadmap_items/{docId} {
+      allow read: if ownsStage(resource.data.stage_id);
+      allow create: if ownsStage(request.resource.data.stage_id);
+      allow update: if ownsStage(resource.data.stage_id) && changed().hasOnly(['status']);
+    }
 
-    match /quiz_attempts/{docId} { allow read, write: if isAuthenticated(); }
-    match /assessment_attempts/{docId} { allow read, write: if isAuthenticated(); }
-    match /assignment_submissions/{docId} { allow read, write: if isAuthenticated(); }
-    match /user_course_enrollments/{docId} { allow read, write: if isAuthenticated(); }
-    match /user_module_progress/{docId} { allow read, write: if isAuthenticated(); }
-    match /mls_user_progress/{docId} { allow read, write: if isAuthenticated(); }
-    match /mls_bookmarks/{docId} { allow read, write: if isAuthenticated(); }
-    match /user_roadmaps/{docId} { allow read, write: if isAuthenticated(); }
-    match /roadmap_stages/{docId} { allow read, write: if isAuthenticated(); }
-    match /roadmap_items/{docId} { allow read, write: if isAuthenticated(); }
+    // ── AI mentor chat (private to the conversation owner) ───────────────
+    function ownsMentorConversation(id) {
+      return signedIn()
+        && get(/databases/$(database)/documents/mentor_conversations/$(id)).data.user_id == uid();
+    }
+    match /mentor_conversations/{docId} {
+      allow read: if readsOwn();
+      allow create: if ownsNew('user_id');
+      allow update: if keepsOwner('user_id');
+      allow delete: if ownsExisting('user_id');
+    }
+    match /mentor_messages/{docId} {
+      allow read: if ownsMentorConversation(resource.data.conversation_id);
+      allow create: if ownsMentorConversation(request.resource.data.conversation_id);
+    }
 
-    match /coding_submissions/{docId} { allow read, write: if isAuthenticated(); }
-    match /contest_participants/{docId} { allow read, write: if isAuthenticated(); }
-    match /coding_progress/{docId} { allow read, write: if isAuthenticated(); }
-    match /coding_statistics/{docId} { allow read, write: if isAuthenticated(); }
-    match /coding_streaks/{docId} { allow read, write: if isAuthenticated(); }
+    // ── Community ────────────────────────────────────────────────────────
+    function aiAuthor() { return '00000000-0000-0000-0000-000000000000'; }
 
-    match /user_activity_logs/{docId} { allow read, write: if isAuthenticated(); }
-    match /activity_logs/{docId} { allow read, write: if isAuthenticated(); }
-    match /certificates/{docId} { allow read, write: if isAuthenticated(); }
-    match /user_followers/{docId} { allow read, write: if isAuthenticated(); }
-    match /payment_orders/{docId} { allow read, write: if isAuthenticated(); }
+    match /forum_posts/{postId} {
+      allow read: if signedIn();
+      allow create: if ownsNew('user_id') && !request.resource.data.keys().hasAny(['is_hidden']);
+      allow update: if keepsOwner('user_id') && !changed().hasAny(['is_hidden', 'is_pinned']);
+      allow delete: if ownsExisting('user_id');
+    }
+    match /forum_replies/{replyId} {
+      allow read: if signedIn();
+      allow create: if ownsNew('user_id')
+        || (active() && request.resource.data.is_ai == true && request.resource.data.user_id == aiAuthor());
+      allow update: if keepsOwner('user_id');
+      // The author of the question may mark an accepted answer.
+      allow update: if active() && changed().hasOnly(['is_accepted'])
+        && get(/databases/$(database)/documents/forum_posts/$(resource.data.post_id)).data.user_id == uid();
+      allow delete: if ownsExisting('user_id');
+    }
+    match /forum_post_votes/{docId} {
+      allow read: if signedIn();
+      allow create: if ownsNew('user_id');
+      allow delete: if ownsExisting('user_id');
+    }
+    match /forum_reply_votes/{docId} {
+      allow read: if signedIn();
+      allow create: if ownsNew('user_id');
+      allow delete: if ownsExisting('user_id');
+    }
+    match /user_followers/{docId} {
+      allow read: if signedIn();
+      allow create: if ownsNew('follower_id');
+      allow delete: if ownsExisting('follower_id');
+    }
 
-    match /{document=**} {
-      allow read: if isAuthenticated();
-      allow write: if isAdmin();
+    // ── Direct messages ──────────────────────────────────────────────────
+    // Known gap: participant documents have random ids, so membership cannot be
+    // checked here. Closing it needs ids of the form {conversationId}_{uid}.
+    match /conversations/{docId} {
+      allow read, create, update: if active();
+    }
+    match /conversation_participants/{docId} {
+      allow read, create: if active();
+    }
+    match /messages/{docId} {
+      allow read: if active();
+      allow create: if ownsNew('sender_id');
+      allow update: if active() && changed().hasOnly(['read_at']);
     }
   }
 }

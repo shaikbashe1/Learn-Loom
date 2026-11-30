@@ -1,3 +1,4 @@
+import { isSuperAdmin } from '@/lib/roles';
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -31,7 +32,7 @@ interface CommandPaletteProps {
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { profile } = useAuth();
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin' || profile?.role === 'org_admin';
+  const isAdmin = isSuperAdmin(profile?.role);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

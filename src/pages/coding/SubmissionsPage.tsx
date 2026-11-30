@@ -29,7 +29,7 @@ export default function SubmissionsPage() {
     const fetchSubs = async () => {
       setLoading(true);
       try {
-        const subsRef = collection(db, 'submissions');
+        const subsRef = collection(db, 'coding_submissions');
         const q = query(
           subsRef,
           where('user_id', '==', user.uid),
@@ -96,7 +96,7 @@ export default function SubmissionsPage() {
                </div>
             ) : (
               submissions.map(sub => {
-                const meta = VERDICT_META[sub.verdict] || { label: sub.verdict, color: 'text-on-surface', bg: 'bg-surface-variant' };
+                const meta = VERDICT_META[String(sub.verdict).toLowerCase().replace(/ /g, '_')] || { label: sub.verdict, color: 'text-on-surface', bg: 'bg-surface-variant' };
                 return (
                   <div key={sub.id} className="grid grid-cols-[100px_1fr_120px_100px_100px_150px] gap-4 p-4 items-center hover:bg-surface-variant/20 transition-colors text-sm">
                     <div className="text-xs text-on-surface-variant">

@@ -1,3 +1,4 @@
+import { LEVELS } from '../../../api/_shared/coding';
 import React, { useState, useEffect, useMemo } from 'react';
 import { AppLayout } from '@/components/layouts/AppLayout';
 import { Badge } from '@/components/ui/badge';
@@ -153,7 +154,7 @@ export default function PracticePage() {
             onChange={(e) => setDifficultyFilter(e.target.value)}
             className="h-10 px-3 rounded-md border border-input bg-background text-sm"
           >
-            {DIFFICULTIES.map(d => <option key={d} value={d}>{d}</option>)}
+            {DIFFICULTIES.map(d => <option key={d} value={d}>{LEVELS[d] ?? d}</option>)}
           </select>
 
           <select 
@@ -222,7 +223,7 @@ export default function PracticePage() {
                           problem.difficulty === 'Medium' ? 'bg-yellow-500/10 text-yellow-600' :
                           'bg-red-500/10 text-red-500'
                         }`}>
-                          {problem.difficulty}
+                          {LEVELS[problem.difficulty] ?? problem.difficulty}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-on-surface-variant">

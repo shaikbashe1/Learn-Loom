@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { isSuperAdmin, homePathFor } from '@/lib/roles';
 import { useAuth, getProfile } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { 
@@ -42,8 +43,8 @@ export default function LoginPage() {
   const location = useLocation();
   const from = (location.state as { from?: string })?.from ?? '/dashboard';
 
-  const getRedirect = (role?: string) =>
-    role === 'admin' ? '/admin' : from === '/login' || from === '/' ? '/dashboard' : from;
+  const getRedirect = (role?: string, orgId?: string | null) =>
+    isSuperAdmin(role) || from === '/login' || from === '/' ? homePathFor(role, orgId) : from;
 
   // Handle Caps Lock
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -157,7 +158,7 @@ export default function LoginPage() {
       sessionStorage.setItem('ll_session_active', 'true');
       setLoading(false);
       toast.success('Welcome back!', { description: 'Successfully signed in.' });
-      navigate(getRedirect(profile?.role), { replace: true });
+      navigate(getRedirect(profile?.role, profile?.organization_id), { replace: true });
     } catch (err) {
       setLoading(false);
       toast.error('Network failure', { description: 'Please check your connection and try again.' });

@@ -1,3 +1,4 @@
+import { isSuperAdmin } from '@/lib/roles';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -28,7 +29,7 @@ export default function AuthCallbackPage() {
       if (user) {
         // Direct admin users to the Admin dashboard. Standard users go through
         // first-time onboarding until their profile is completed.
-        const isAdmin = profile?.role === 'super_admin' || profile?.role === 'admin';
+        const isAdmin = isSuperAdmin(profile?.role);
         if (isAdmin) {
           navigate('/admin', { replace: true });
         } else if (profile && !profile.onboarding_completed) {

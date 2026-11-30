@@ -62,7 +62,7 @@ export default function AdminReportsPage() {
         getDocs(collection(db, 'enrollments')),
         getDocs(collection(db, 'certificates')),
         getDocs(collection(db, 'quiz_attempts')),
-        getDocs(collection(db, 'submissions')),
+        getDocs(collection(db, 'coding_submissions')),
         getDocs(collection(db, 'forum_posts'))
       ]);
 

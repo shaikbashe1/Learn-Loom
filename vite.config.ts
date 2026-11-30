@@ -9,7 +9,9 @@ export default defineConfig({
   base: '/',
   // @ts-ignore
   test: {
-    exclude: ['**/node_modules/**', '**/dist/**', 'apps/**', 'dart-execution-backend/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', 'apps/**', 'dart-execution-backend/**', 'tests/rules/**'],
+    // Placeholders so Firebase can initialise in unit tests. Not real credentials.
+    env: { VITE_FIREBASE_API_KEY: 'test-api-key', VITE_FIREBASE_PROJECT_ID: 'demo-test', VITE_FIREBASE_APP_ID: 'test-app', VITE_FIREBASE_STORAGE_BUCKET: 'demo-test.appspot.com' },
     passWithNoTests: true,
   },
   plugins: [
@@ -23,6 +25,8 @@ export default defineConfig({
     }),
     VitePWA({
       registerType: 'autoUpdate',
+      // Keep the service worker out of Firebase's sign-in pages and the API.
+      workbox: { navigateFallbackDenylist: [/^\/__/, /^\/api\//] },
       includeAssets: ['images/logo/logo-icon.png'],
       manifest: {
         name: 'Quovexi',

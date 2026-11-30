@@ -124,7 +124,7 @@ export function getBrandedEmailHtml(title: string, contentHtml: string, ctaText?
 </html>`;
 }
 
-export default async function handler(req: Request) {
+async function handler(req: Request) {
   if (req.method === 'OPTIONS') {
     return new Response(null, {
       status: 204,
@@ -166,12 +166,12 @@ export default async function handler(req: Request) {
 
     const profile = profileDoc.data();
 
-    const isAdmin = profile.role === 'admin';
+    const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
     const recipientList = Array.isArray(to) ? to : [to];
 
     // Enforce Security Check: Non-admins can only send emails to themselves
     if (!isAdmin) {
-      const selfEmail = authUser.email || profile.email;
+      const selfEmail = authUser.email || profile?.email;
       const isSendingToOthers = recipientList.some(email => email.trim().toLowerCase() !== selfEmail?.trim().toLowerCase());
       if (isSendingToOthers) {
         return new Response(JSON.stringify({ error: 'Permission denied. Non-admin users can only send emails to themselves.' }), {
@@ -248,3 +248,6 @@ export default async function handler(req: Request) {
     });
   }
 }
+
+// Named exports are how Vercel recognises web-style (Request/Response) handlers.
+export { handler as POST, handler as OPTIONS };

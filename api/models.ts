@@ -2,8 +2,8 @@ import { verifyAuth, unauthorizedResponse } from './_shared/auth';
 
 
 
-export default async function handler(req: Request) {
-  // Verify Supabase authentication
+export async function GET(req: Request) {
+  // Signed-in users only
   const authUser = await verifyAuth(req);
   if (!authUser) return unauthorizedResponse();
 

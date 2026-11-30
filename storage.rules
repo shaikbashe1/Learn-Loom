@@ -23,7 +23,8 @@ service firebase.storage {
     // Course Resources: Admin writable, read by enrolled users
     match /courses/{courseId}/{allPaths=**} {
       allow read: if true; // Assuming public viewing of resources, or restrict to enrolled
-      allow write: if isAuthenticated(); // Restrict to admin in actual deployment based on custom claims
+      allow write: if isAuthenticated() && firestore.get(
+        /databases/(default)/documents/profiles/$(request.auth.uid)).data.role in ['admin', 'super_admin'];
     }
 
     // Community Attachments: Users can upload attachments to their own folder

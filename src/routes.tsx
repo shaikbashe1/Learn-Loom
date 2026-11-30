@@ -69,6 +69,20 @@ const AdminDraftCoursesPage = lazy(() => import('./pages/admin/AdminDraftCourses
 const AdminCodingProblemsPage = lazy(() => import('./pages/admin/AdminCodingProblemsPage'));
 const AdminMLSDashboard   = lazy(() => import('./pages/admin/AdminMLSDashboard'));
 
+const AdminOrganizationsPage = lazy(() => import('./pages/admin/AdminOrganizationsPage'));
+const CollegeStudentsPage = lazy(() => import('./pages/college/CollegeStudentsPage'));
+
+const QuestionBankPage = lazy(() => import('./pages/questions/QuestionBankPage'));
+
+const AssessmentsPage = lazy(() => import('./pages/assessments/AssessmentsPage'));
+const AttemptPage = lazy(() => import('./pages/assessments/AttemptPage'));
+const ManageAssessmentsPage = lazy(() => import('./pages/assessments/ManageAssessmentsPage'));
+
+const ProgressPage = lazy(() => import('./pages/student/ProgressPage'));
+
+const CollegeDashboardPage = lazy(() => import('./pages/college/CollegeDashboardPage'));
+const CollegeFacultyPage = lazy(() => import('./pages/college/CollegeFacultyPage'));
+
 export interface RouteConfig {
   name: string;
   path: string;
@@ -135,6 +149,17 @@ export const routes: RouteConfig[] = [
 
   // ── Admin ─────────────────────────────────────────────────────────────
   { name: 'Admin Dashboard',      path: '/admin',                   component: AdminDashboard },
+  { name: 'Admin Organizations',  path: '/admin/organizations',     component: AdminOrganizationsPage },
+  { name: 'College Dashboard',    path: '/college/dashboard',       component: CollegeDashboardPage },
+  { name: 'College Faculty',      path: '/college/faculty',         component: CollegeFacultyPage },
+  { name: 'College Students',     path: '/college/students',        component: CollegeStudentsPage },
+  { name: 'Admin Questions',      path: '/admin/questions',         component: QuestionBankPage },
+  { name: 'College Questions',    path: '/college/questions',       component: QuestionBankPage },
+  { name: 'Progress',             path: '/progress',                        component: ProgressPage },
+  { name: 'Assessments',          path: '/assessments',                     component: AssessmentsPage },
+  { name: 'Assessment Attempt',   path: '/assessments/attempt/:attemptId',  component: AttemptPage },
+  { name: 'Admin Assessments',    path: '/admin/assessments',               component: ManageAssessmentsPage },
+  { name: 'College Assessments',  path: '/college/assessments',             component: ManageAssessmentsPage },
   { name: 'Admin Courses',        path: '/admin/courses',           component: AdminCoursesPage },
   { name: 'Admin Students',       path: '/admin/students',          component: AdminStudentsPage },
   { name: 'Admin Certificates',   path: '/admin/certificates',      component: AdminCertsPage },

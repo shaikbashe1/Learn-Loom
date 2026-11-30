@@ -1,3 +1,4 @@
+import { getPublicProfile } from '@/lib/publicProfile';
 import { AppLayout } from '@/components/layouts/AppLayout';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -111,10 +112,7 @@ export default function ContestDetailPage() {
         const data = docSnap.data() as any;
         let profiles = null;
         if (data.user_id) {
-          const profileDoc = await getDoc(doc(db, 'profiles', data.user_id));
-          if (profileDoc.exists()) {
-            profiles = profileDoc.data() as any;
-          }
+          profiles = await getPublicProfile(data.user_id) as any;
         }
         return { user_id: data.user_id, score: data.score || 0, finish_time_ms: data.finish_time_ms || 0, profiles, ...data } as unknown as LeaderboardEntry;
       }));

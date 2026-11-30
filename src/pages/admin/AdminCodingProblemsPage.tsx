@@ -1,3 +1,4 @@
+import { ProblemEditor } from '@/components/coding/ProblemEditor';
 import React, { useState, useEffect } from 'react';
 import { AppLayout } from '@/components/layouts/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -133,6 +134,8 @@ export default function AdminCodingProblemsPage() {
     <AppLayout title="Coding Problems & Automation">
       <div className="p-8 max-w-7xl mx-auto space-y-8">
         
+        <ProblemEditor problems={problems as any} onSaved={fetchProblems} />
+
         {/* Scraper Control Panel */}
         <div className="bg-surface border border-outline-variant rounded-2xl shadow-sm overflow-hidden">
           <div className="p-6 border-b border-outline-variant flex justify-between items-center bg-surface-container-lowest">

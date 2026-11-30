@@ -1,6 +1,9 @@
 // Quovexi Platform Type Definitions
 
-export type UserRole = 'student' | 'instructor' | 'admin' | 'user' | 'super_admin' | 'org_admin';
+// Stored values. Use normalizeRole() from '@/lib/roles' rather than comparing these.
+export type UserRole =
+  | 'student' | 'faculty' | 'college_admin' | 'super_admin'
+  | 'instructor' | 'admin' | 'user' | 'org_admin'; // legacy
 
 export interface Profile {
   id: string;
@@ -8,6 +11,9 @@ export interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   role: UserRole;
+  /** College (tenant) this user belongs to. Absent for public learners. Set by admins only. */
+  organization_id?: string | null;
+  is_suspended?: boolean;
   credits: number;
   streak_days: number;
   last_activity_date?: string | null;
