@@ -1,9 +1,8 @@
 name: Deploy to GitHub Pages
 
+# Manual only: an automatic build has no Firebase settings or API and would
+# publish a broken site. The app is deployed on Vercel (docs/deploy-vercel.md).
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
