@@ -1,6 +1,6 @@
 import { adminAuth, adminDb } from './_shared/firebase-setup';
 import { ServiceError } from './_shared/college-service';
-import { pistonRunner, runCode, submitCode } from './_shared/judge';
+import { judge0Runner, pistonRunner, runCode, submitCode } from './_shared/judge';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -18,15 +18,16 @@ export async function POST(req: Request): Promise<Response> {
   }
   if (!user.email_verified) return json(403, { error: 'Verify your email first' });
 
-  // No public default: student code goes only to a runner you chose.
-  if (!process.env.PISTON_URL) return json(503, { error: 'Code execution is not configured on this server.' });
+  // No built-in default: student code goes only to a runner the owner chose.
+  const { PISTON_URL, JUDGE0_URL } = process.env;
+  if (!PISTON_URL && !JUDGE0_URL) return json(503, { error: 'Code execution is not configured on this server.' });
 
   try {
     const body: any = await req.json().catch(() => null);
     if (!body) return json(400, { error: 'Invalid request' });
     const profile = (await adminDb.doc(`profiles/${user.uid}`).get()).data();
     if (!profile || profile.is_suspended === true) return json(403, { error: 'Your account cannot run code' });
-    const runner = pistonRunner(process.env.PISTON_URL);
+    const runner = PISTON_URL ? pistonRunner(PISTON_URL) : judge0Runner(JUDGE0_URL!);
 
     switch (body.action) {
       case 'run':

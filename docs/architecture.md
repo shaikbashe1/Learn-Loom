@@ -123,7 +123,7 @@ Two systems exist side by side.
 **Judged practice (Phase 9)**: `/coding/problems/:id`, through `api/coding.ts`.
 
 - C, C++, Java, Python and JavaScript. Programs read standard input and write standard output.
-- Runs execute in **your own Piston instance**; set `PISTON_URL` (base URL) on the server. There is no public fallback. Use HTTPS or a private network.
+- Runs execute in a sandbox service chosen on the server: `PISTON_URL` (your own Piston) or `JUDGE0_URL` (a Judge0 CE instance). Production currently uses the free public `https://ce.judge0.com`: student code is sent to that third party, it has no uptime guarantee and may rate-limit, so move to your own instance before heavy use.
 - Super admins create problems at `/admin/coding/problems`. Visible tests become the examples; all tests are stored in `coding_problem_tests`, which learners cannot read.
 - Run: one execution with the student's input, not recorded. Submit: up to 20 tests, recorded in `coding_submissions` by the server. A failed hidden test reveals only its number.
 - Output comparison ignores line endings and trailing white space. One request per user every 3 seconds.

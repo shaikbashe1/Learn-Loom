@@ -1,5 +1,5 @@
 // Runs and judges code on the server. Hidden test cases never leave it.
-// Code executes in a Piston sandbox that you host (PISTON_URL), never in this process.
+// Code executes in a sandbox service (PISTON_URL or JUDGE0_URL), never in this process.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { ServiceError } from './college-service';
 import { LANGUAGES, MAX_CODE_BYTES, MAX_TESTS, normalizeOutput, type Language, type TestCase } from './coding';
@@ -43,6 +43,48 @@ export function pistonRunner(baseUrl: string): Runner {
       exitCode: data.run.code ?? null,
       signal: data.run.signal ?? null,
       timeMs: typeof data.run.wall_time === 'number' ? data.run.wall_time : null,
+    };
+  };
+}
+
+// Judge0 language ids (https://ce.judge0.com/languages).
+const JUDGE0_LANGUAGES: Record<Language, number> = { c: 103, cpp: 105, java: 91, python: 109, javascript: 102 };
+
+/** Judge0 CE: a self-hosted instance or the public one at https://ce.judge0.com. */
+export function judge0Runner(baseUrl: string): Runner {
+  const base = baseUrl.replace(/\/+$/, '');
+  const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
+  const text = (value: unknown) => (typeof value === 'string' ? Buffer.from(value, 'base64').toString('utf8') : '');
+  const fields = 'stdout,stderr,compile_output,message,status,time,token';
+  return async (language, code, stdin, timeLimitMs) => {
+    const created = await fetch(`${base}/submissions?base64_encoded=true&wait=true&fields=${fields}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language_id: JUDGE0_LANGUAGES[language], source_code: b64(code), stdin: b64(stdin),
+        cpu_time_limit: Math.min(15, Math.max(1, timeLimitMs / 1000)),
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    let data: any = await created.json().catch(() => null);
+    if (!created.ok || !data) throw new Error(`Judge0 ${created.status}`);
+    // 1 = queued, 2 = running: the instance did not wait, so poll for the result.
+    for (let i = 0; i < 20 && data.status?.id <= 2 && data.token; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const poll = await fetch(`${base}/submissions/${data.token}?base64_encoded=true&fields=${fields}`, { signal: AbortSignal.timeout(15_000) });
+      data = await poll.json().catch(() => data);
+    }
+    const status: number = data.status?.id ?? 0;
+    // 13 = internal error, 14 = exec format error: the judge failed, not the program.
+    if (status <= 2 || status >= 13) throw new Error(`Judge0 status ${status}: ${data.status?.description ?? ''}`);
+    const seconds = Number(data.time);
+    return {
+      compileError: status === 6 ? text(data.compile_output) || 'Compilation failed' : null,
+      stdout: text(data.stdout),
+      stderr: text(data.stderr) || (status >= 7 ? text(data.message) : ''),
+      exitCode: status === 3 || status === 4 ? 0 : 1,
+      signal: status === 5 ? 'SIGKILL' : null,
+      timeMs: Number.isFinite(seconds) ? Math.round(seconds * 1000) : null,
     };
   };
 }
