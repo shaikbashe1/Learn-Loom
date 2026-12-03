@@ -83,6 +83,9 @@ const ProgressPage = lazy(() => import('./pages/student/ProgressPage'));
 const CollegeDashboardPage = lazy(() => import('./pages/college/CollegeDashboardPage'));
 const CollegeFacultyPage = lazy(() => import('./pages/college/CollegeFacultyPage'));
 
+const ManageAssignmentsPage = lazy(() => import('./pages/assignments/ManageAssignmentsPage'));
+const AssignedWorkPage = lazy(() => import('./pages/assignments/AssignedWorkPage'));
+
 export interface RouteConfig {
   name: string;
   path: string;
@@ -155,6 +158,9 @@ export const routes: RouteConfig[] = [
   { name: 'College Students',     path: '/college/students',        component: CollegeStudentsPage },
   { name: 'Admin Questions',      path: '/admin/questions',         component: QuestionBankPage },
   { name: 'College Questions',    path: '/college/questions',       component: QuestionBankPage },
+  { name: 'Assigned Work',        path: '/assigned-work',                   component: AssignedWorkPage },
+  { name: 'Admin Assignments',    path: '/admin/assignments',               component: ManageAssignmentsPage },
+  { name: 'College Assignments',  path: '/college/assignments',             component: ManageAssignmentsPage },
   { name: 'Progress',             path: '/progress',                        component: ProgressPage },
   { name: 'Assessments',          path: '/assessments',                     component: AssessmentsPage },
   { name: 'Assessment Attempt',   path: '/assessments/attempt/:attemptId',  component: AttemptPage },

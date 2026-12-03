@@ -67,6 +67,7 @@ const studentNavItems = [
     ]
   },
   { label: 'Assessments',     path: '/assessments',  icon: GraduationCap },
+  { label: 'Assigned Work',   path: '/assigned-work', icon: FileText },
   { label: 'Progress',        path: '/progress',     icon: Trophy },
   { label: 'Assignments',     path: '/assignments',  icon: FileText },
   { label: 'Community',       path: '/community',    icon: Users },
@@ -82,6 +83,7 @@ const adminNavItems = [
   { label: 'Colleges',        path: '/admin/organizations', icon: Users },
   { label: 'Question Bank',   path: '/admin/questions',     icon: FileText },
   { label: 'Assessments',     path: '/admin/assessments',   icon: GraduationCap },
+  { label: 'Assignments',     path: '/admin/assignments',   icon: FileText },
   { label: 'Review Drafts',   path: '/admin/courses/drafts', icon: FileText },
   { label: 'Modular Learning', path: '/admin/mls',          icon: Layers },
   { label: 'Manage Courses',  path: '/admin/courses',       icon: BookOpen },
@@ -286,6 +288,7 @@ function SidebarContent({ isAdmin, isCollapsed, onToggleCollapse, onClose }: Sid
           { label: 'College Faculty', path: '/college/faculty', icon: Users },
           { label: 'College Questions', path: '/college/questions', icon: FileText },
           { label: 'College Assessments', path: '/college/assessments', icon: GraduationCap },
+          { label: 'Assignment Scores', path: '/college/assignments', icon: FileText },
           ...studentNavItems,
         ]
       : normalizeRole(profile?.role) === 'FACULTY' && profile?.organization_id

@@ -5,6 +5,7 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 import { onRequest } from 'firebase-functions/v2/https';
 import { POST as analytics } from '../../api/analytics';
 import { POST as assessments } from '../../api/assessments';
+import { POST as assignments } from '../../api/assignments';
 import { POST as coding } from '../../api/coding';
 import { POST as collegeMembers } from '../../api/college-members';
 import { POST as aiMentor } from '../../api/ai-mentor';
@@ -20,6 +21,7 @@ type Handler = (request: Request) => Promise<Response>;
 const ROUTES: Record<string, Handler> = {
   analytics,
   assessments,
+  assignments,
   coding,
   'college-members': collegeMembers,
   'ai-mentor': aiMentor,

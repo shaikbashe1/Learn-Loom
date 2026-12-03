@@ -103,6 +103,17 @@ Two systems exist side by side.
 
 **Legacy course quizzes, grand test, final and coding assessments are unchanged**: they are still scored in the browser (and quiz retakes overwrite), so their scores and certificates remain untrustworthy.
 
+## Assignments
+
+`/admin/assignments` (platform admin), `/college/assignments` (college admin, own college's scores only) and `/assigned-work` (learners), through `api/assignments.ts`.
+
+- An assignment bundles published platform quizzes (assessments) and programming problems that have at least 7 test cases. It goes to every learner or to chosen colleges, with an optional due date (shown, not enforced).
+- Each item is worth 100. A quiz counts the learner's best submitted percentage; a problem counts their best share of test cases passed. Only server-graded records count.
+- Admin scores view: rank, learner, college, each item, total; filter by college or "No college"; CSV export.
+- Learners see their scores on the page and on their profile, and a leaderboard limited to their own college (names only). Ties share a rank.
+- Scores are computed on each request by reading attempts and submissions; move to stored totals before very large cohorts.
+- This is separate from the older course assignments at `/assignments` (written answers graded by hand).
+
 ## Analytics
 
 **Student analytics (Phase 7)**: `/progress` and a "Topic mastery" card on the dashboard. Logic is in `api/_shared/mastery.ts`.

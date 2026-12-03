@@ -1,3 +1,4 @@
+import { MyAssignmentScores } from '@/components/assignments/MyAssignmentScores';
 import React, { useState, useRef } from 'react';
 import { AppLayout } from '@/components/layouts/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -817,6 +818,7 @@ export default function ProfilePage() {
             </div>
           </div>
         )}
+        <MyAssignmentScores />
       </div>
     </AppLayout>
   );
