@@ -3,7 +3,8 @@ import { checkRateLimit, rateLimitResponse, rateLimitHeaders } from './_shared/r
 
 
 
-const GATEWAY_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+// Google retires models; set GEMINI_MODEL on the host to change it without a code change.
+const GATEWAY_URL = `https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'}:generateContent`;
 
 async function handler(req: Request) {
   if (req.method === 'OPTIONS') {
