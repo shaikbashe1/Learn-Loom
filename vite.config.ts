@@ -26,7 +26,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // Keep the service worker out of Firebase's sign-in pages and the API.
-      workbox: { navigateFallbackDenylist: [/^\/__/, /^\/api\//] },
+      workbox: { navigateFallbackDenylist: [/^\/__/, /^\/api\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/] },
       includeAssets: ['images/logo/logo-icon.png'],
       manifest: {
         name: 'Quovexi',
