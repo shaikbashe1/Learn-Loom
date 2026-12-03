@@ -29,9 +29,12 @@ beforeAll(async () => {
   await db.doc('profiles/stu').set({ role: 'student', organization_id: 'A' });
   id = await saveProblem(client('root'), {
     title: 'Sum Two', description: 'Add', input_format: 'two numbers', output_format: 'sum', difficulty: 'Easy',
-    topic: 'Maths', company_tags: ['X'], constraints: [], time_limit_ms: 1000,
+    topic: 'Maths', company_tags: ['X'], constraints: [], hints: ['Add them'], time_limit_ms: 1000,
     examples: [{ input: '1 2', output: '3', explanation: '' }],
-    tests: [{ input: '1 2', expected: '3', hidden: false }, { input: '40 2', expected: '42', hidden: true }],
+    tests: [
+      { input: '1 2', expected: '3', hidden: false }, { input: '40 2', expected: '42', hidden: true },
+      ...[[1, 1], [5, 5], [0, 0], [7, 8], [100, 1]].map(([a, b]) => ({ input: `${a} ${b}`, expected: String(a + b), hidden: true })),
+    ],
   });
 });
 afterAll(() => env.cleanup());
@@ -42,7 +45,7 @@ describe('hidden tests', () => {
     await assertFails(getDoc(doc(client('stu'), 'coding_problem_tests', id)));
     await assertFails(setDoc(doc(client('stu'), 'coding_problem_tests', id), { tests: [] }));
     expect(JSON.stringify((await db.doc(`coding_problems/${id}`).get()).data())).not.toContain('42');
-    expect(await loadTests(client('root'), id)).toHaveLength(2);
+    expect(await loadTests(client('root'), id)).toHaveLength(7);
   });
   it('cannot be bypassed by writing a submission from the browser', async () => {
     await assertFails(addDoc(collection(client('stu'), 'coding_submissions'), { user_id: 'stu', verdict: 'Accepted', judged: true }));
@@ -52,11 +55,11 @@ describe('hidden tests', () => {
 describe('judging', () => {
   it('records an accepted submission with the required fields', async () => {
     const result = await submitCode(db, adds, 'stu', id, 'python', 'code', tick());
-    expect(result).toMatchObject({ status: 'Accepted', passed: 2, total: 2, timeMs: 12, failure: null });
+    expect(result).toMatchObject({ status: 'Accepted', passed: 7, total: 7, timeMs: 12, failure: null });
     const saved = (await db.doc(`coding_submissions/${result.submissionId}`).get()).data();
     expect(saved).toMatchObject({
       user_id: 'stu', organizationId: 'A', problem_id: id, language: 'python', verdict: 'Accepted',
-      testCasesPassed: 2, totalTestCases: 2, executionTime: 12, judged: true, submittedAt: clock,
+      testCasesPassed: 7, totalTestCases: 7, executionTime: 12, judged: true, submittedAt: clock,
     });
     await assertSucceeds(getDoc(doc(client('stu'), 'coding_submissions', result.submissionId)));
   });
@@ -93,6 +96,7 @@ describe('judging', () => {
     await expect(submitCode(db, adds, 'stu', id, 'toString', 'x', tick())).rejects.toMatchObject({ status: 400 });
     await expect(submitCode(db, adds, 'stu', id, 'c', 'x'.repeat(70_000), tick())).rejects.toMatchObject({ status: 400 });
     await db.doc('coding_problems/bare').set({ title: 'No tests' });
+    await db.doc('coding_problem_tests/bare').set({ tests: [{ input: '', expected: '1', hidden: true }] });
     await expect(submitCode(db, adds, 'stu', 'bare', 'c', 'x', tick())).rejects.toMatchObject({ status: 409 });
   });
 });

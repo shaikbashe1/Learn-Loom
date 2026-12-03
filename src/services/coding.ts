@@ -23,6 +23,19 @@ export async function saveProblem(db: Firestore, input: ProblemInput, id?: strin
   return ref.id;
 }
 
+/** Adds the bundled starter problems that are not there yet (matched by title). */
+export async function importStarterProblems(db: Firestore, existingTitles: string[]): Promise<number> {
+  const { default: problems } = await import('../data/starterProblems.json');
+  const have = new Set(existingTitles.map((t) => t.trim().toLowerCase()));
+  let added = 0;
+  for (const problem of problems as ProblemInput[]) {
+    if (have.has(problem.title.toLowerCase())) continue;
+    await saveProblem(db, problem);
+    added += 1;
+  }
+  return added;
+}
+
 export async function loadTests(db: Firestore, id: string): Promise<ProblemInput['tests']> {
   return (await getDoc(doc(db, 'coding_problem_tests', id))).data()?.tests ?? [];
 }

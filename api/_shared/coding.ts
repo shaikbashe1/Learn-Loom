@@ -14,6 +14,8 @@ export type Language = keyof typeof LANGUAGES;
 /** Stored values stay as they were; these are the names shown to learners. */
 export const LEVELS: Record<string, string> = { Easy: 'Beginner', Medium: 'Intermediate', Hard: 'Advanced' };
 
+/** Fewer tests than this let wrong solutions pass by luck. */
+export const MIN_TESTS = 7;
 export const MAX_TESTS = 20;
 export const MAX_CODE_BYTES = 64 * 1024;
 const MAX_TEST_BYTES = 20_000;
@@ -30,6 +32,8 @@ export interface ProblemInput {
   topic: string;
   company_tags: string[];
   constraints: string[];
+  /** Suggestions shown to learners on the Hints tab. */
+  hints: string[];
   time_limit_ms: number;
   examples: Example[];
   tests: TestCase[];
@@ -49,7 +53,8 @@ export function validateProblem(p: ProblemInput): string[] {
   if (!(Number.isInteger(p.time_limit_ms) && p.time_limit_ms >= 100 && p.time_limit_ms <= 10_000)) {
     errors.push('Time limit must be 100 to 10000 ms');
   }
-  if (!p.tests.length || p.tests.length > MAX_TESTS) errors.push(`Add 1 to ${MAX_TESTS} test cases`);
+  if (p.tests.length < MIN_TESTS || p.tests.length > MAX_TESTS) errors.push(`Add ${MIN_TESTS} to ${MAX_TESTS} test cases`);
+  if (!p.tests.some((t) => !t.hidden)) errors.push('Leave at least one test case visible as an example');
   if (p.tests.some((t) => !t.expected.trim())) errors.push('Every test case needs an expected output');
   if (p.tests.some((t) => t.input.length + t.expected.length > MAX_TEST_BYTES)) errors.push('A test case is too large');
   return errors;

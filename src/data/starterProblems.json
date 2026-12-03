@@ -1,0 +1,1096 @@
+[
+ {
+  "title": "Sum of Two Numbers",
+  "description": "Read two integers and print their sum.",
+  "input_format": "One line with two integers a and b separated by a space.",
+  "output_format": "One integer: a + b.",
+  "difficulty": "Easy",
+  "topic": "Basics",
+  "company_tags": [],
+  "constraints": [
+   "-10^9 <= a, b <= 10^9"
+  ],
+  "hints": [
+   "Read the whole line and split it on the space.",
+   "Convert both parts to integers before adding.",
+   "In C and C++ use a 64-bit type, because the sum can exceed 32 bits."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "2 3",
+    "output": "5",
+    "explanation": ""
+   },
+   {
+    "input": "10 20",
+    "output": "30",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "2 3",
+    "expected": "5",
+    "hidden": false
+   },
+   {
+    "input": "10 20",
+    "expected": "30",
+    "hidden": false
+   },
+   {
+    "input": "0 0",
+    "expected": "0",
+    "hidden": true
+   },
+   {
+    "input": "-5 5",
+    "expected": "0",
+    "hidden": true
+   },
+   {
+    "input": "-7 -8",
+    "expected": "-15",
+    "hidden": true
+   },
+   {
+    "input": "1000000000 1000000000",
+    "expected": "2000000000",
+    "hidden": true
+   },
+   {
+    "input": "-1000000000 1",
+    "expected": "-999999999",
+    "hidden": true
+   },
+   {
+    "input": "123456 654321",
+    "expected": "777777",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Reverse a String",
+  "description": "Read a line of text and print it reversed.",
+  "input_format": "One line of text (letters, digits and spaces).",
+  "output_format": "The same characters in reverse order.",
+  "difficulty": "Easy",
+  "topic": "Strings",
+  "company_tags": [],
+  "constraints": [
+   "1 <= length <= 1000"
+  ],
+  "hints": [
+   "Most languages can reverse a string in one step.",
+   "Otherwise walk from the last character to the first.",
+   "Keep spaces exactly where the reversal puts them; only trailing space is ignored by the judge."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "hello",
+    "output": "olleh",
+    "explanation": ""
+   },
+   {
+    "input": "Quovexi",
+    "output": "ixevouQ",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "hello",
+    "expected": "olleh",
+    "hidden": false
+   },
+   {
+    "input": "Quovexi",
+    "expected": "ixevouQ",
+    "hidden": false
+   },
+   {
+    "input": "a",
+    "expected": "a",
+    "hidden": true
+   },
+   {
+    "input": "racecar",
+    "expected": "racecar",
+    "hidden": true
+   },
+   {
+    "input": "abc def",
+    "expected": "fed cba",
+    "hidden": true
+   },
+   {
+    "input": "12345",
+    "expected": "54321",
+    "hidden": true
+   },
+   {
+    "input": "Hello World",
+    "expected": "dlroW olleH",
+    "hidden": true
+   },
+   {
+    "input": "aB",
+    "expected": "Ba",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Count the Vowels",
+  "description": "Count how many vowels (a, e, i, o, u, in either case) a line of text contains.",
+  "input_format": "One line of text.",
+  "output_format": "One integer: the number of vowels.",
+  "difficulty": "Easy",
+  "topic": "Strings",
+  "company_tags": [],
+  "constraints": [
+   "1 <= length <= 1000"
+  ],
+  "hints": [
+   "Convert the text to one case first.",
+   "Check each character against the five vowels.",
+   "The letter y does not count as a vowel here."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "hello",
+    "output": "2",
+    "explanation": ""
+   },
+   {
+    "input": "AEIOU",
+    "output": "5",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "hello",
+    "expected": "2",
+    "hidden": false
+   },
+   {
+    "input": "AEIOU",
+    "expected": "5",
+    "hidden": false
+   },
+   {
+    "input": "rhythm",
+    "expected": "0",
+    "hidden": true
+   },
+   {
+    "input": "Programming is fun",
+    "expected": "5",
+    "hidden": true
+   },
+   {
+    "input": "a",
+    "expected": "1",
+    "hidden": true
+   },
+   {
+    "input": "xyz",
+    "expected": "0",
+    "hidden": true
+   },
+   {
+    "input": "Education",
+    "expected": "5",
+    "hidden": true
+   },
+   {
+    "input": "The quick brown fox",
+    "expected": "5",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Largest Number in a List",
+  "description": "Given a list of integers, print the largest one.",
+  "input_format": "The first line has n. The second line has n integers separated by spaces.",
+  "output_format": "One integer: the largest value.",
+  "difficulty": "Easy",
+  "topic": "Arrays",
+  "company_tags": [],
+  "constraints": [
+   "1 <= n <= 1000",
+   "-10^9 <= each value <= 10^9"
+  ],
+  "hints": [
+   "Start with the first value as the best so far.",
+   "Do not start from 0: every value may be negative.",
+   "Compare each remaining value with the best so far."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "5\n3 9 2 7 1",
+    "output": "9",
+    "explanation": ""
+   },
+   {
+    "input": "1\n42",
+    "output": "42",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "5\n3 9 2 7 1",
+    "expected": "9",
+    "hidden": false
+   },
+   {
+    "input": "1\n42",
+    "expected": "42",
+    "hidden": false
+   },
+   {
+    "input": "4\n-5 -2 -9 -1",
+    "expected": "-1",
+    "hidden": true
+   },
+   {
+    "input": "3\n7 7 7",
+    "expected": "7",
+    "hidden": true
+   },
+   {
+    "input": "6\n1 2 3 4 5 6",
+    "expected": "6",
+    "hidden": true
+   },
+   {
+    "input": "5\n100 -100 50 0 99",
+    "expected": "100",
+    "hidden": true
+   },
+   {
+    "input": "2\n-1000000000 1000000000",
+    "expected": "1000000000",
+    "hidden": true
+   },
+   {
+    "input": "4\n0 0 0 0",
+    "expected": "0",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Palindrome Check",
+  "description": "A palindrome reads the same forwards and backwards. Ignoring case, decide whether the given word is a palindrome.",
+  "input_format": "One word of letters and digits.",
+  "output_format": "YES if it is a palindrome, otherwise NO.",
+  "difficulty": "Easy",
+  "topic": "Strings",
+  "company_tags": [],
+  "constraints": [
+   "1 <= length <= 1000"
+  ],
+  "hints": [
+   "Convert to one case before comparing.",
+   "Compare the word with its reverse.",
+   "Or compare characters from both ends, moving inwards."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "racecar",
+    "output": "YES",
+    "explanation": ""
+   },
+   {
+    "input": "hello",
+    "output": "NO",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "racecar",
+    "expected": "YES",
+    "hidden": false
+   },
+   {
+    "input": "hello",
+    "expected": "NO",
+    "hidden": false
+   },
+   {
+    "input": "Madam",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "a",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "ab",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "abba",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "12321",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "Level1",
+    "expected": "NO",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "FizzBuzz",
+  "description": "Print the numbers from 1 to n, one per line. For multiples of 3 print Fizz, for multiples of 5 print Buzz, and for multiples of both print FizzBuzz.",
+  "input_format": "One integer n.",
+  "output_format": "n lines.",
+  "difficulty": "Easy",
+  "topic": "Loops",
+  "company_tags": [],
+  "constraints": [
+   "1 <= n <= 1000"
+  ],
+  "hints": [
+   "Check the multiple of both 3 and 5 first.",
+   "The remainder operator % tells you whether a number divides evenly.",
+   "Print each value on its own line."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "3",
+    "output": "1\n2\nFizz",
+    "explanation": ""
+   },
+   {
+    "input": "5",
+    "output": "1\n2\nFizz\n4\nBuzz",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "3",
+    "expected": "1\n2\nFizz",
+    "hidden": false
+   },
+   {
+    "input": "5",
+    "expected": "1\n2\nFizz\n4\nBuzz",
+    "hidden": false
+   },
+   {
+    "input": "15",
+    "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz",
+    "hidden": true
+   },
+   {
+    "input": "1",
+    "expected": "1",
+    "hidden": true
+   },
+   {
+    "input": "10",
+    "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz",
+    "hidden": true
+   },
+   {
+    "input": "30",
+    "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16\n17\nFizz\n19\nBuzz\nFizz\n22\n23\nFizz\nBuzz\n26\nFizz\n28\n29\nFizzBuzz",
+    "hidden": true
+   },
+   {
+    "input": "7",
+    "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7",
+    "hidden": true
+   },
+   {
+    "input": "16",
+    "expected": "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\n16",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Factorial",
+  "description": "Print n! (the product of the integers from 1 to n). 0! is 1.",
+  "input_format": "One integer n.",
+  "output_format": "One integer: n!.",
+  "difficulty": "Easy",
+  "topic": "Mathematics",
+  "company_tags": [],
+  "constraints": [
+   "0 <= n <= 20"
+  ],
+  "hints": [
+   "Multiply a running product by each number from 2 to n.",
+   "Remember that 0! is 1.",
+   "20! does not fit in 32 bits: use a 64-bit type in C, C++ and Java."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "5",
+    "output": "120",
+    "explanation": ""
+   },
+   {
+    "input": "0",
+    "output": "1",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "5",
+    "expected": "120",
+    "hidden": false
+   },
+   {
+    "input": "0",
+    "expected": "1",
+    "hidden": false
+   },
+   {
+    "input": "1",
+    "expected": "1",
+    "hidden": true
+   },
+   {
+    "input": "10",
+    "expected": "3628800",
+    "hidden": true
+   },
+   {
+    "input": "3",
+    "expected": "6",
+    "hidden": true
+   },
+   {
+    "input": "12",
+    "expected": "479001600",
+    "hidden": true
+   },
+   {
+    "input": "20",
+    "expected": "2432902008176640000",
+    "hidden": true
+   },
+   {
+    "input": "15",
+    "expected": "1307674368000",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Nth Fibonacci Number",
+  "description": "The Fibonacci sequence starts 0, 1 and each later number is the sum of the two before it. Print F(n), where F(0) = 0 and F(1) = 1.",
+  "input_format": "One integer n.",
+  "output_format": "One integer: F(n).",
+  "difficulty": "Medium",
+  "topic": "Dynamic Programming",
+  "company_tags": [],
+  "constraints": [
+   "0 <= n <= 80"
+  ],
+  "hints": [
+   "Plain recursion is far too slow for large n.",
+   "Keep only the last two values and loop n times.",
+   "F(80) needs a 64-bit integer."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "10",
+    "output": "55",
+    "explanation": ""
+   },
+   {
+    "input": "0",
+    "output": "0",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "10",
+    "expected": "55",
+    "hidden": false
+   },
+   {
+    "input": "0",
+    "expected": "0",
+    "hidden": false
+   },
+   {
+    "input": "1",
+    "expected": "1",
+    "hidden": true
+   },
+   {
+    "input": "2",
+    "expected": "1",
+    "hidden": true
+   },
+   {
+    "input": "20",
+    "expected": "6765",
+    "hidden": true
+   },
+   {
+    "input": "50",
+    "expected": "12586269025",
+    "hidden": true
+   },
+   {
+    "input": "80",
+    "expected": "23416728348467685",
+    "hidden": true
+   },
+   {
+    "input": "33",
+    "expected": "3524578",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Prime Check",
+  "description": "Decide whether n is a prime number.",
+  "input_format": "One integer n.",
+  "output_format": "YES if n is prime, otherwise NO.",
+  "difficulty": "Medium",
+  "topic": "Mathematics",
+  "company_tags": [],
+  "constraints": [
+   "0 <= n <= 10^9"
+  ],
+  "hints": [
+   "0 and 1 are not prime.",
+   "You only need to test divisors up to the square root of n.",
+   "Testing every number below n is too slow for the largest inputs."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "7",
+    "output": "YES",
+    "explanation": ""
+   },
+   {
+    "input": "1",
+    "output": "NO",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "7",
+    "expected": "YES",
+    "hidden": false
+   },
+   {
+    "input": "1",
+    "expected": "NO",
+    "hidden": false
+   },
+   {
+    "input": "0",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "2",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "9",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "97",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "1000000007",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "1000000000",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "999999937",
+    "expected": "YES",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Second Largest Distinct Value",
+  "description": "Given a list of integers, print the second largest distinct value. If there is none, print -1.",
+  "input_format": "The first line has n. The second line has n integers.",
+  "output_format": "One integer.",
+  "difficulty": "Medium",
+  "topic": "Arrays",
+  "company_tags": [],
+  "constraints": [
+   "1 <= n <= 1000",
+   "-10^9 <= each value <= 10^9"
+  ],
+  "hints": [
+   "Duplicates of the largest value do not count as second largest.",
+   "Track the largest and second largest in one pass.",
+   "If every value is equal, the answer is -1."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "5\n3 9 2 7 1",
+    "output": "7",
+    "explanation": ""
+   },
+   {
+    "input": "3\n5 5 5",
+    "output": "-1",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "5\n3 9 2 7 1",
+    "expected": "7",
+    "hidden": false
+   },
+   {
+    "input": "3\n5 5 5",
+    "expected": "-1",
+    "hidden": false
+   },
+   {
+    "input": "1\n8",
+    "expected": "-1",
+    "hidden": true
+   },
+   {
+    "input": "4\n9 9 8 8",
+    "expected": "8",
+    "hidden": true
+   },
+   {
+    "input": "2\n1 2",
+    "expected": "1",
+    "hidden": true
+   },
+   {
+    "input": "5\n-1 -2 -3 -4 -5",
+    "expected": "-2",
+    "hidden": true
+   },
+   {
+    "input": "6\n10 10 10 9 9 1",
+    "expected": "9",
+    "hidden": true
+   },
+   {
+    "input": "3\n0 -1 0",
+    "expected": "-1",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Balanced Brackets",
+  "description": "Given a string made only of the characters ( ) [ ] { }, decide whether every bracket is closed by the matching bracket in the right order.",
+  "input_format": "One line containing only brackets.",
+  "output_format": "YES if balanced, otherwise NO.",
+  "difficulty": "Medium",
+  "topic": "Stacks",
+  "company_tags": [],
+  "constraints": [
+   "1 <= length <= 10^4"
+  ],
+  "hints": [
+   "Use a stack: push every opening bracket.",
+   "On a closing bracket, the top of the stack must be its partner.",
+   "At the end the stack must be empty."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "()[]{}",
+    "output": "YES",
+    "explanation": ""
+   },
+   {
+    "input": "(]",
+    "output": "NO",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "()[]{}",
+    "expected": "YES",
+    "hidden": false
+   },
+   {
+    "input": "(]",
+    "expected": "NO",
+    "hidden": false
+   },
+   {
+    "input": "([{}])",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "(((",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": ")(",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "{[()()]}",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "([)]",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "()",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "}",
+    "expected": "NO",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Two Sum",
+  "description": "Given a list of integers and a target, find two different positions whose values add up to the target. Print the two zero-based positions, smaller first. Each test has exactly one answer, or none: then print -1 -1.",
+  "input_format": "Line 1: n. Line 2: n integers. Line 3: the target.",
+  "output_format": "Two integers separated by a space.",
+  "difficulty": "Medium",
+  "topic": "Hash Table",
+  "company_tags": [],
+  "constraints": [
+   "2 <= n <= 10^4",
+   "-10^9 <= each value, target <= 10^9"
+  ],
+  "hints": [
+   "Checking every pair works but is slow for large n.",
+   "Store each value you have seen with its position in a hash map.",
+   "For each value, look up target minus that value."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "4\n2 7 11 15\n9",
+    "output": "0 1",
+    "explanation": ""
+   },
+   {
+    "input": "3\n3 2 4\n6",
+    "output": "1 2",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "4\n2 7 11 15\n9",
+    "expected": "0 1",
+    "hidden": false
+   },
+   {
+    "input": "3\n3 2 4\n6",
+    "expected": "1 2",
+    "hidden": false
+   },
+   {
+    "input": "2\n3 3\n6",
+    "expected": "0 1",
+    "hidden": true
+   },
+   {
+    "input": "4\n1 2 3 4\n100",
+    "expected": "-1 -1",
+    "hidden": true
+   },
+   {
+    "input": "5\n-1 -2 -3 -4 -5\n-8",
+    "expected": "2 4",
+    "hidden": true
+   },
+   {
+    "input": "4\n0 4 3 0\n0",
+    "expected": "0 3",
+    "hidden": true
+   },
+   {
+    "input": "5\n1 5 9 13 17\n22",
+    "expected": "2 3",
+    "hidden": true
+   },
+   {
+    "input": "3\n1000000000 1 -1000000000\n0",
+    "expected": "0 2",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Binary Search",
+  "description": "Given a list of distinct integers sorted in increasing order and a target, print the zero-based position of the target, or -1 if it is absent.",
+  "input_format": "Line 1: n. Line 2: n sorted integers. Line 3: the target.",
+  "output_format": "One integer.",
+  "difficulty": "Medium",
+  "topic": "Binary Search",
+  "company_tags": [],
+  "constraints": [
+   "1 <= n <= 10^5"
+  ],
+  "hints": [
+   "Look at the middle element and discard half of the range.",
+   "Keep low and high bounds and stop when they cross.",
+   "Compute the middle as low + (high - low) / 2 to avoid overflow."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "5\n1 3 5 7 9\n5",
+    "output": "2",
+    "explanation": ""
+   },
+   {
+    "input": "5\n1 3 5 7 9\n4",
+    "output": "-1",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "5\n1 3 5 7 9\n5",
+    "expected": "2",
+    "hidden": false
+   },
+   {
+    "input": "5\n1 3 5 7 9\n4",
+    "expected": "-1",
+    "hidden": false
+   },
+   {
+    "input": "1\n10\n10",
+    "expected": "0",
+    "hidden": true
+   },
+   {
+    "input": "1\n10\n3",
+    "expected": "-1",
+    "hidden": true
+   },
+   {
+    "input": "6\n-9 -4 0 2 8 20\n-9",
+    "expected": "0",
+    "hidden": true
+   },
+   {
+    "input": "6\n-9 -4 0 2 8 20\n20",
+    "expected": "5",
+    "hidden": true
+   },
+   {
+    "input": "4\n2 4 6 8\n9",
+    "expected": "-1",
+    "hidden": true
+   },
+   {
+    "input": "7\n1 2 3 4 5 6 7\n6",
+    "expected": "5",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Anagram Check",
+  "description": "Two words are anagrams if one can be rearranged into the other. Ignoring case, decide whether the two given words are anagrams.",
+  "input_format": "Two lines, one word on each.",
+  "output_format": "YES or NO.",
+  "difficulty": "Medium",
+  "topic": "Strings",
+  "company_tags": [],
+  "constraints": [
+   "1 <= length <= 10^4"
+  ],
+  "hints": [
+   "Anagrams have the same letters with the same counts.",
+   "Sorting both words makes them equal if they are anagrams.",
+   "Counting letters is faster than sorting."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "listen\nsilent",
+    "output": "YES",
+    "explanation": ""
+   },
+   {
+    "input": "hello\nworld",
+    "output": "NO",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "listen\nsilent",
+    "expected": "YES",
+    "hidden": false
+   },
+   {
+    "input": "hello\nworld",
+    "expected": "NO",
+    "hidden": false
+   },
+   {
+    "input": "Dusty\nStudy",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "a\na",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "ab\na",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "aabb\nabab",
+    "expected": "YES",
+    "hidden": true
+   },
+   {
+    "input": "abc\nabd",
+    "expected": "NO",
+    "hidden": true
+   },
+   {
+    "input": "Night\nThing",
+    "expected": "YES",
+    "hidden": true
+   }
+  ]
+ },
+ {
+  "title": "Maximum Subarray Sum",
+  "description": "Given a list of integers, find the contiguous part (at least one element) with the largest sum and print that sum.",
+  "input_format": "Line 1: n. Line 2: n integers.",
+  "output_format": "One integer: the largest sum.",
+  "difficulty": "Hard",
+  "topic": "Dynamic Programming",
+  "company_tags": [],
+  "constraints": [
+   "1 <= n <= 10^5",
+   "-10^4 <= each value <= 10^4"
+  ],
+  "hints": [
+   "Trying every start and end is too slow.",
+   "At each position decide: extend the previous part, or start again here.",
+   "If every value is negative, the answer is the largest single value."
+  ],
+  "time_limit_ms": 3000,
+  "examples": [
+   {
+    "input": "9\n-2 1 -3 4 -1 2 1 -5 4",
+    "output": "6",
+    "explanation": ""
+   },
+   {
+    "input": "1\n5",
+    "output": "5",
+    "explanation": ""
+   }
+  ],
+  "tests": [
+   {
+    "input": "9\n-2 1 -3 4 -1 2 1 -5 4",
+    "expected": "6",
+    "hidden": false
+   },
+   {
+    "input": "1\n5",
+    "expected": "5",
+    "hidden": false
+   },
+   {
+    "input": "3\n-3 -1 -2",
+    "expected": "-1",
+    "hidden": true
+   },
+   {
+    "input": "4\n1 2 3 4",
+    "expected": "10",
+    "hidden": true
+   },
+   {
+    "input": "5\n5 -9 6 -2 3",
+    "expected": "7",
+    "hidden": true
+   },
+   {
+    "input": "2\n-1 0",
+    "expected": "0",
+    "hidden": true
+   },
+   {
+    "input": "6\n2 -1 2 -1 2 -1",
+    "expected": "4",
+    "hidden": true
+   },
+   {
+    "input": "5\n-10 20 -30 40 -5",
+    "expected": "40",
+    "hidden": true
+   }
+  ]
+ }
+]

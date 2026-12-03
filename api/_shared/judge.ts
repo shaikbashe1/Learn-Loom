@@ -2,7 +2,7 @@
 // Code executes in a sandbox service (PISTON_URL or JUDGE0_URL), never in this process.
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { ServiceError } from './college-service';
-import { LANGUAGES, MAX_CODE_BYTES, MAX_TESTS, normalizeOutput, type Language, type TestCase } from './coding';
+import { LANGUAGES, MAX_CODE_BYTES, MAX_TESTS, MIN_TESTS, normalizeOutput, type Language, type TestCase } from './coding';
 
 export interface Execution {
   compileError: string | null;
@@ -160,7 +160,9 @@ export async function submitCode(
   const [lang, source] = parseRequest(language, code);
   const { id, timeLimit } = await loadProblem(db, problemId);
   const tests: TestCase[] = ((await db.doc(`coding_problem_tests/${id}`).get()).data()?.tests ?? []).slice(0, MAX_TESTS);
-  if (!tests.length) throw new ServiceError(409, 'This problem has no test cases yet, so it cannot be submitted');
+  if (tests.length < MIN_TESTS) {
+    throw new ServiceError(409, `This problem needs at least ${MIN_TESTS} test cases before it can be submitted. Use Run Code to try your program.`);
+  }
   await throttle(db, uid, now);
 
   let status: Status = 'Accepted';

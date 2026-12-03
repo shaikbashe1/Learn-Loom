@@ -4,14 +4,16 @@ import { db } from '@/db/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { loadTests, saveProblem } from '@/services/coding';
-import { LEVELS, MAX_TESTS, type ProblemInput, type TestCase } from '../../../api/_shared/coding';
+import { importStarterProblems, loadTests, saveProblem } from '@/services/coding';
+import { LEVELS, MAX_TESTS, MIN_TESTS, type ProblemInput, type TestCase } from '../../../api/_shared/coding';
 
 const EMPTY_TEST: TestCase = { input: '', expected: '', hidden: true };
 const EMPTY = {
   title: '', description: '', input_format: '', output_format: '', difficulty: 'Easy', topic: '',
-  companies: '', constraints: '', time_limit_ms: '2000',
+  companies: '', constraints: '', hints: '', time_limit_ms: '2000',
 };
+// Two visible examples, the rest hidden.
+const blankTests = () => Array.from({ length: MIN_TESTS }, (_, key) => ({ ...EMPTY_TEST, hidden: key >= 2, key }));
 
 interface Props {
   problems: { id: string; title: string }[];
@@ -21,15 +23,16 @@ interface Props {
 export function ProblemEditor({ problems, onSaved }: Props) {
   const [id, setId] = useState('');
   const [form, setForm] = useState(EMPTY);
-  const [tests, setTests] = useState<(TestCase & { key: number })[]>([{ ...EMPTY_TEST, hidden: false, key: 0 }]);
+  const [tests, setTests] = useState<(TestCase & { key: number })[]>(blankTests);
   const [busy, setBusy] = useState(false);
-  const [nextKey, setNextKey] = useState(1);
+  const [nextKey, setNextKey] = useState(MIN_TESTS);
 
   async function choose(next: string) {
     setId(next);
     if (!next) {
       setForm(EMPTY);
-      setTests([{ ...EMPTY_TEST, hidden: false, key: 0 }]);
+      setTests(blankTests());
+      setNextKey(MIN_TESTS);
       return;
     }
     setBusy(true);
@@ -45,14 +48,29 @@ export function ProblemEditor({ problems, onSaved }: Props) {
         topic: p.topic ?? '',
         companies: Array.isArray(p.company_tags) ? p.company_tags.join(', ') : '',
         constraints: Array.isArray(p.constraints) ? p.constraints.join('\n') : '',
+        hints: Array.isArray(p.hints) ? p.hints.join('\n') : '',
         time_limit_ms: String(p.time_limit_ms ?? 2000),
       });
-      setTests((stored.length ? stored : [EMPTY_TEST]).map((t, key) => ({ ...t, key })));
-      setNextKey(Math.max(1, stored.length));
+      const rows = stored.length ? stored.map((t, key) => ({ ...t, key })) : blankTests();
+      setTests(rows);
+      setNextKey(rows.length);
     } catch (e) {
       console.error(e);
       toast.error('Could not load that problem');
       setId('');
+    }
+    setBusy(false);
+  }
+
+  async function addStarters() {
+    setBusy(true);
+    try {
+      const added = await importStarterProblems(db, problems.map((p) => p.title));
+      toast.success(added ? `Added ${added} starter problems` : 'All starter problems are already here');
+      onSaved();
+    } catch (e) {
+      console.error(e);
+      toast.error('Could not add the starter problems. Only a platform admin can do this.');
     }
     setBusy(false);
   }
@@ -70,6 +88,7 @@ export function ProblemEditor({ problems, onSaved }: Props) {
       topic: form.topic.trim(),
       company_tags: form.companies.split(',').map((s) => s.trim()).filter(Boolean),
       constraints: form.constraints.split('\n').map((s) => s.trim()).filter(Boolean),
+      hints: form.hints.split('\n').map((s) => s.trim()).filter(Boolean),
       time_limit_ms: Number(form.time_limit_ms),
       // Examples shown to learners are exactly the visible test cases.
       examples: clean.filter((t) => !t.hidden).map((t) => ({ input: t.input, output: t.expected, explanation: '' })),
@@ -99,7 +118,10 @@ export function ProblemEditor({ problems, onSaved }: Props) {
 
   return (
     <form onSubmit={submit} className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-4">
-      <h2 className="text-sm font-bold">Create or edit a problem</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-bold">Create or edit a problem</h2>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={addStarters}>Add starter problems</Button>
+      </div>
       <label className="text-xs font-semibold flex flex-col gap-1 max-w-md">
         Problem
         <select className="h-9 rounded-md border border-border bg-card px-2 text-sm" value={id} disabled={busy} onChange={(e) => choose(e.target.value)}>
@@ -123,9 +145,10 @@ export function ProblemEditor({ problems, onSaved }: Props) {
         {text('time_limit_ms', 'Time limit (ms)', false, true)}
       </div>
       {text('constraints', 'Constraints (one per line)', true)}
+      {text('hints', 'Hints for learners (one per line)', true)}
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="text-xs font-bold mb-2">Test cases (visible ones are shown to learners as examples)</legend>
+        <legend className="text-xs font-bold mb-2">Test cases: at least {MIN_TESTS}. Visible ones are shown to learners as examples.</legend>
         {tests.map((t, i) => (
           <div key={t.key} className="grid gap-2 sm:grid-cols-2 border border-border rounded-xl p-3">
             <label className="text-xs font-semibold flex flex-col gap-1">
@@ -141,7 +164,7 @@ export function ProblemEditor({ problems, onSaved }: Props) {
               Hidden from learners
             </label>
             <div className="sm:text-right">
-              <Button type="button" variant="ghost" size="sm" disabled={tests.length === 1} onClick={() => setTests(tests.filter((x) => x.key !== t.key))}>Remove test</Button>
+              <Button type="button" variant="ghost" size="sm" disabled={tests.length <= MIN_TESTS} onClick={() => setTests(tests.filter((x) => x.key !== t.key))}>Remove test</Button>
             </div>
           </div>
         ))}
