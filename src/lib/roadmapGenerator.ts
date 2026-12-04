@@ -55,7 +55,7 @@ export async function generateAndSaveRoadmap(
       id: roadmapId,
       user_id: userId,
       title: `${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)} ${template.title}`,
-      description: `A personalized ${difficulty} roadmap to become a ${targetRole}. ${template.description}`,
+      description: template.description,
       domain: domain,
       target_role: targetRole,
       difficulty: difficulty,
@@ -94,7 +94,8 @@ export async function generateAndSaveRoadmap(
         item_type: 'course',
         resource_url: null,
         status: 'pending',
-        duration_minutes: 60
+        duration_minutes: 60,
+        order_index: items.length
       });
     });
 
@@ -107,7 +108,8 @@ export async function generateAndSaveRoadmap(
         item_type: 'project',
         resource_url: null,
         status: 'pending',
-        duration_minutes: 120
+        duration_minutes: 120,
+        order_index: items.length
       });
     });
 

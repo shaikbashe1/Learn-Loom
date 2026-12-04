@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AppLayout } from '@/components/layouts/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Loading } from '@/components/ui/loading';
@@ -8,30 +8,27 @@ import { collection, doc, getDocs, updateDoc, deleteDoc, query, where, orderBy, 
 import { generateAndSaveRoadmap } from '@/lib/roadmapGenerator';
 import { toast } from 'sonner';
 import { 
-  CheckCircle2, 
-  Lock, 
-  PlayCircle, 
   Loader2, 
   Trophy, 
   Clock, 
   Target, 
   Trash2, 
-  MessageSquare, 
   Bot, 
   X,
   Globe,
   BarChart,
   Cpu,
   Shield,
-  Code,
-  BookOpen,
-  Terminal,
-  FileText,
-  Sparkles
+  Code
 } from 'lucide-react';
 import { AIMentorChat } from '@/components/chat/AIMentorChat';
 import type { DBUserRoadmap, DBRoadmapStage, DBRoadmapItem } from '@/types/types';
 import { cn } from '@/lib/utils';
+import { RoadmapStageCard } from '@/components/roadmap/RoadmapStageCard';
+import {
+  filterStages, mentorPrompt as buildMentorPrompt, roadmapProgress, statusAfterChange,
+  type RoadmapItem, type RoadmapStage, type StageFilter,
+} from '@/lib/roadmap';
 
 const DOMAINS = [
   { id: 'web-development', label: 'Full Stack Web Development', icon: Globe },
@@ -56,6 +53,12 @@ export default function AIRoadmapPage() {
   // Mentor State
   const [showMentor, setShowMentor] = useState(false);
   const [mentorPrompt, setMentorPrompt] = useState('');
+
+  // Roadmap view state
+  const [filter, setFilter] = useState<StageFilter>('all');
+  const [openStages, setOpenStages] = useState<Record<string, boolean>>({});
+  const [savingId, setSavingId] = useState('');
+  const progress = useMemo(() => roadmapProgress(stages as unknown as RoadmapStage[]), [stages]);
 
   const fetchRoadmap = async () => {
     if (!user) return;
@@ -144,43 +147,47 @@ export default function AIRoadmapPage() {
     }
   };
 
-  const markItemComplete = async (itemId: string, stageId: string) => {
-    if (!user) return;
+  // Ticking or unticking a topic; the stage completes when every item is done.
+  const toggleItem = async (item: RoadmapItem, stage: RoadmapStage) => {
+    if (!user || savingId) return;
+    const status = item.status === 'completed' ? 'pending' : 'completed';
+    setSavingId(item.id);
     try {
-      await updateDoc(doc(db, 'roadmap_items', itemId), { status: 'completed' });
-      
-      let allItemsInStageComplete = true;
-      const newStages = stages.map(s => {
-        if (s.id === stageId) {
-          const newItems = s.items.map(i => {
-            if (i.id === itemId) return { ...i, status: 'completed' as const };
-            if (i.status !== 'completed') allItemsInStageComplete = false;
-            return i;
-          });
-          return { ...s, items: newItems };
-        }
+      await updateDoc(doc(db, 'roadmap_items', item.id), { status });
+      const items = stage.items.map((i) => (i.id === item.id ? { ...i, status } : i));
+      const stageStatus = statusAfterChange(stage.status, items);
+      const index = stages.findIndex((s) => s.id === stage.id);
+      const next = stages[index + 1];
+      const unlockNext = stageStatus === 'completed' && next?.status === 'locked';
+
+      if (stageStatus !== stage.status) await updateDoc(doc(db, 'roadmap_stages', stage.id), { status: stageStatus });
+      if (unlockNext) await updateDoc(doc(db, 'roadmap_stages', next.id), { status: 'in_progress' });
+
+      setStages(stages.map((s) => {
+        if (s.id === stage.id) return { ...s, status: stageStatus, items } as typeof s;
+        if (unlockNext && s.id === next.id) return { ...s, status: 'in_progress' } as typeof s;
         return s;
-      });
-
-      if (allItemsInStageComplete) {
-        await updateDoc(doc(db, 'roadmap_stages', stageId), { status: 'completed' });
-        toast.success(`Stage Completed! Earned XP!`);
-        
-        const currentStageIdx = newStages.findIndex(s => s.id === stageId);
-        if (currentStageIdx < newStages.length - 1) {
-          const nextStageId = newStages[currentStageIdx + 1].id;
-          await updateDoc(doc(db, 'roadmap_stages', nextStageId), { status: 'in_progress' });
-          newStages[currentStageIdx].status = 'completed';
-          newStages[currentStageIdx + 1].status = 'in_progress';
-          toast.success(`Next stage unlocked!`);
-        }
+      }));
+      if (stageStatus === 'completed' && stage.status !== 'completed') {
+        toast.success(`Stage completed: +${stage.xp_reward ?? 0} XP${unlockNext ? '. Next stage unlocked.' : ''}`);
       }
-
-      setStages(newStages);
     } catch (err) {
-      toast.error('Failed to update progress.');
+      console.error(err);
+      toast.error('Could not save your progress. Check your connection and try again.');
     }
+    setSavingId('');
   };
+
+  const askMentor = (stage: RoadmapStage, item?: RoadmapItem) => {
+    setMentorPrompt(buildMentorPrompt(activeRoadmap?.title ?? 'my roadmap', stage, item));
+    setShowMentor(true);
+  };
+
+  const track = DOMAINS.find((d) => d.id === (activeRoadmap as any)?.domain)?.label ?? (activeRoadmap as any)?.domain;
+  // Older roadmaps put the typed goal into the description; show only the track's own summary.
+  const summary = (activeRoadmap?.description ?? '').replace(/^A personalized .*? roadmap to become an? .*?\.\s*/i, '');
+  const shown = filterStages(stages as unknown as RoadmapStage[], filter);
+  const isOpen = (stage: RoadmapStage) => openStages[stage.id] ?? stage.status === 'in_progress';
 
   if (loading) {
     return (
@@ -287,149 +294,101 @@ export default function AIRoadmapPage() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-8 animate-fade-in">
+              <div className="space-y-6 animate-fade-in">
                 {/* Roadmap Header */}
-                <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 shadow-sm relative overflow-hidden select-none">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-[80px] pointer-events-none" />
-                  <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2.5 py-0.5 rounded-md bg-primary/10 text-primary font-bold border border-primary/15 text-[9px] uppercase tracking-wider">
-                          {activeRoadmap.difficulty}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-md bg-secondary/15 text-secondary font-bold border border-secondary/20 text-[9px] uppercase tracking-wider">
-                          {activeRoadmap.target_role}
-                        </span>
-                      </div>
-                      <h1 className="text-xl sm:text-2xl font-extrabold text-foreground tracking-tight">{activeRoadmap.title}</h1>
-                      <p className="text-xs text-muted-foreground leading-relaxed max-w-xl">{activeRoadmap.description}</p>
+                <header className="bg-card border border-border rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-5">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-md bg-primary/10 text-primary font-semibold border border-primary/15 text-xs capitalize">
+                        {activeRoadmap.difficulty}
+                      </span>
+                      {track && (
+                        <span className="px-2.5 py-0.5 rounded-md bg-muted text-foreground font-semibold border border-border text-xs">{track}</span>
+                      )}
                     </div>
-                    <div className="flex gap-3 items-center shrink-0">
-                      <div className="text-center p-3 rounded-xl bg-muted/40 border border-border min-w-[100px] space-y-1">
-                        <Clock className="w-4.5 h-4.5 text-primary/75 mx-auto" />
-                        <p className="font-extrabold text-sm text-foreground leading-none">{activeRoadmap.estimated_weeks} Wks</p>
-                        <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Est. Time</p>
-                      </div>
-                      <div className="text-center p-3 rounded-xl bg-muted/40 border border-border min-w-[100px] space-y-1">
-                        <Trophy className="w-4.5 h-4.5 text-chart-3 mx-auto" />
-                        <p className="font-extrabold text-sm text-foreground leading-none">{stages.filter(s => s.status === 'completed').length} / {stages.length}</p>
-                        <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-wider">Stages</p>
-                      </div>
+                    <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">{activeRoadmap.title}</h1>
+                    {activeRoadmap.target_role && (
+                      <p className="text-sm text-foreground"><span className="text-muted-foreground">Your goal:</span> <span className="font-semibold capitalize">{activeRoadmap.target_role}</span></p>
+                    )}
+                    {summary && <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">{summary}</p>}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between text-sm mb-1.5">
+                      <span className="font-semibold text-foreground">Overall progress</span>
+                      <span className="text-muted-foreground">{progress.done} of {progress.total} items · {progress.percent}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Overall roadmap progress">
+                      <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress.percent}%` }} />
                     </div>
                   </div>
-                  
-                  {/* Actions Area */}
-                  <div className="relative z-10 flex flex-wrap gap-3 mt-6 pt-6 border-t border-border/40">
-                    <Button 
-                      onClick={() => setShowMentor(true)} 
-                      className="flex items-center gap-1.5 px-4 h-9 bg-primary text-primary-foreground font-bold hover:opacity-90 transition-opacity shadow-sm rounded-xl text-xs"
-                    >
+
+                  <dl className="grid grid-cols-3 gap-3">
+                    {[
+                      { icon: Clock, label: 'Estimated time', value: `${activeRoadmap.estimated_weeks} weeks` },
+                      { icon: Target, label: 'Stages done', value: `${progress.stagesDone} of ${stages.length}` },
+                      { icon: Trophy, label: 'XP earned', value: `${progress.xpEarned} of ${progress.xpTotal}` },
+                    ].map(({ icon: Icon, label, value }) => (
+                      <div key={label} className="rounded-xl bg-muted/40 border border-border p-3">
+                        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="w-3.5 h-3.5" /> {label}</dt>
+                        <dd className="text-sm sm:text-base font-bold text-foreground mt-0.5">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  <div className="flex flex-wrap gap-3 pt-5 border-t border-border/60">
+                    <Button onClick={() => setShowMentor(true)} className="flex items-center gap-1.5 px-4 h-10 rounded-xl text-sm font-semibold">
                       <Bot className="w-4 h-4" /> Ask AI Mentor
                     </Button>
-                    <Button 
-                      onClick={handleDeleteRoadmap} 
+                    <Button
+                      onClick={handleDeleteRoadmap}
                       variant="outline"
-                      className="flex items-center gap-1.5 px-4 h-9 border border-destructive/30 text-destructive font-bold hover:bg-destructive/10 transition-colors rounded-xl text-xs bg-card"
+                      className="flex items-center gap-1.5 px-4 h-10 border-destructive/30 text-destructive hover:bg-destructive/10 rounded-xl text-sm font-semibold bg-card"
                     >
                       <Trash2 className="w-4 h-4" /> Generate New
                     </Button>
                   </div>
+                </header>
+
+                {/* View filter */}
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show stages">
+                  {([['all', 'All Stages'], ['in_progress', 'In Progress'], ['completed', 'Completed']] as [StageFilter, string][]).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={filter === value}
+                      onClick={() => setFilter(value)}
+                      className={cn(
+                        'px-3.5 h-9 rounded-full border text-sm font-semibold transition-colors',
+                        filter === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Stages Timeline */}
-                <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-border/60 before:to-transparent">
-                  {stages.map((stage, idx) => {
-                    const isLocked = stage.status === 'locked';
-                    const isCompleted = stage.status === 'completed';
-                    const isActive = stage.status === 'in_progress';
-
-                    return (
-                      <div key={stage.id} className={cn(
-                        "relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group",
-                        isLocked ? 'opacity-60' : ''
-                      )}>
-                        {/* Icon */}
-                        <div className={cn(
-                          "flex items-center justify-center w-8 h-8 rounded-full border-4 border-background shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 shadow-sm relative z-10",
-                          isCompleted 
-                            ? 'bg-primary text-primary-foreground' 
-                            : isActive 
-                              ? 'bg-secondary text-secondary-foreground animate-pulse' 
-                              : 'bg-muted border-border text-muted-foreground'
-                        )}>
-                          {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : isLocked ? <Lock className="w-3.5 h-3.5" /> : <PlayCircle className="w-4 h-4" />}
-                        </div>
-
-                        {/* Card */}
-                        <div className="w-[calc(100%-3rem)] md:w-[calc(50%-2rem)] bg-card border border-border rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow">
-                          <div className="flex justify-between items-start mb-3 select-none">
-                            <div>
-                              <p className={cn(
-                                "text-[10px] font-bold uppercase tracking-wider mb-0.5",
-                                isCompleted ? 'text-primary' : isActive ? 'text-secondary' : 'text-muted-foreground'
-                              )}>
-                                Stage {stage.phase_number}
-                              </p>
-                              <h3 className="text-sm font-bold text-foreground">{stage.title}</h3>
-                            </div>
-                            <div className="flex items-center gap-1 bg-primary/10 text-primary px-2.5 py-0.5 rounded-md text-[10px] font-bold border border-primary/20">
-                              <Trophy className="w-3.5 h-3.5" /> {stage.xp_reward} XP
-                            </div>
-                          </div>
-                          <p className="text-xs text-muted-foreground mb-4 leading-relaxed">{stage.description}</p>
-
-                          <div className="space-y-2">
-                            {stage.items.map(item => {
-                              const isItemCompleted = item.status === 'completed';
-                              return (
-                                <div key={item.id} className="flex items-center justify-between bg-muted/20 border border-border rounded-xl p-3">
-                                  <div className="flex items-center gap-2.5 min-w-0">
-                                    {item.item_type === 'course' ? (
-                                      <BookOpen className="w-4 h-4 text-primary shrink-0" />
-                                    ) : item.item_type === 'project' ? (
-                                      <Terminal className="w-4 h-4 text-secondary shrink-0" />
-                                    ) : (
-                                      <FileText className="w-4 h-4 text-primary shrink-0" />
-                                    )}
-                                    <span className={cn(
-                                      "text-xs font-semibold truncate", 
-                                      isItemCompleted ? 'text-muted-foreground line-through' : 'text-foreground'
-                                    )}>
-                                      {item.title}
-                                    </span>
-                                  </div>
-                                  {isItemCompleted ? (
-                                    <CheckCircle2 className="w-4.5 h-4.5 text-primary shrink-0" />
-                                  ) : (
-                                    <button 
-                                      onClick={() => markItemComplete(item.id, stage.id)}
-                                      disabled={isLocked}
-                                      className="w-4.5 h-4.5 rounded-full border border-border hover:border-primary hover:bg-primary/10 flex items-center justify-center transition-colors disabled:opacity-50 shrink-0"
-                                    />
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          
-                          <div className="mt-4 pt-3 border-t border-border/40 flex justify-end select-none">
-                            <button 
-                              onClick={() => {
-                                setMentorPrompt(`Can you suggest additional resources or explain the concepts in Stage ${stage.phase_number}: ${stage.title}?`);
-                                setShowMentor(true);
-                              }}
-                              className="flex items-center gap-1 text-[11px] font-bold text-primary hover:opacity-85 transition-opacity"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5" /> Ask Mentor about this stage
-                            </button>
-                          </div>
-
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
+                {/* Stages timeline: one column, joined by a single line */}
+                {shown.length === 0 ? (
+                  <p className="text-sm text-muted-foreground bg-card border border-border rounded-2xl p-6 text-center">
+                    {filter === 'completed' ? 'No stage is completed yet. Tick off every item in a stage to complete it.' : 'No stage is in progress.'}
+                  </p>
+                ) : (
+                  <ol className="relative flex flex-col gap-5 before:absolute before:left-[17px] before:top-4 before:bottom-4 before:w-px before:bg-border">
+                    {shown.map((stage) => (
+                      <RoadmapStageCard
+                        key={stage.id}
+                        stage={stage}
+                        level={activeRoadmap.difficulty}
+                        open={isOpen(stage)}
+                        savingId={savingId}
+                        onToggleOpen={() => setOpenStages({ ...openStages, [stage.id]: !isOpen(stage) })}
+                        onToggleItem={(item) => toggleItem(item, stage)}
+                        onAskMentor={(item) => askMentor(stage, item)}
+                      />
+                    ))}
+                  </ol>
+                )}
               </div>
             )}
           </div>
