@@ -45,15 +45,20 @@ import {
 } from 'lucide-react';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
 
-const studentNavItems = [
-  { label: 'Dashboard',       path: '/dashboard',   icon: LayoutDashboard },
-  { label: 'Courses',         path: '/courses',      icon: BookOpen },
-  { label: 'Modular Learning', path: '/mls',         icon: Layers },
-  { label: 'AI Roadmap',      path: '/ai-roadmap',   icon: Compass },
-  { label: 'AI Mentor',       path: '/ai-mentor',    icon: Bot },
-  { 
-    label: 'Coding Practice',          
-    path: '/coding/dashboard', 
+// Grouped so the menu reads as a few areas instead of one long list.
+const studentNavItems: NavItem[] = [
+  { section: 'Learn', label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { section: 'Learn', label: 'Courses', path: '/courses', icon: BookOpen },
+  { section: 'Learn', label: 'Modular Learning', path: '/mls', icon: Layers },
+  { section: 'Learn', label: 'AI Roadmap', path: '/ai-roadmap', icon: Compass },
+  { section: 'Learn', label: 'AI Mentor', path: '/ai-mentor', icon: Bot },
+
+  { section: 'Practice & tests', label: 'Assignments', path: '/assigned-work', icon: FileText },
+  { section: 'Practice & tests', label: 'Assessments', path: '/assessments', icon: GraduationCap },
+  {
+    section: 'Practice & tests',
+    label: 'Coding Practice',
+    path: '/coding/dashboard',
     icon: Terminal,
     subItems: [
       { label: 'Dashboard', path: '/coding/dashboard' },
@@ -64,40 +69,47 @@ const studentNavItems = [
       { label: 'Leaderboard', path: '/coding/leaderboard' },
       { label: 'Achievements', path: '/coding/achievements' },
       { label: 'My Submissions', path: '/coding/submissions' },
-    ]
+    ],
   },
-  { label: 'Assessments',     path: '/assessments',  icon: GraduationCap },
-  { label: 'Assigned Work',   path: '/assigned-work', icon: FileText },
-  { label: 'Progress',        path: '/progress',     icon: Trophy },
-  { label: 'Assignments',     path: '/assignments',  icon: FileText },
-  { label: 'Community',       path: '/community',    icon: Users },
-  { label: 'Messages',        path: '/messages',     icon: MessageSquare },
-  { label: 'Leaderboard',     path: '/leaderboard',  icon: Trophy },
-  { label: 'Grand Test',      path: '/grand-test',   icon: GraduationCap },
-  { label: 'Certificates',    path: '/certificates', icon: GraduationCap },
-  { label: 'Pricing',         path: '/pricing',      icon: CreditCard },
+  { section: 'Practice & tests', label: 'Course Assignments', path: '/assignments', icon: FileText },
+  { section: 'Practice & tests', label: 'Grand Test', path: '/grand-test', icon: GraduationCap },
+
+  { section: 'My progress', label: 'Progress', path: '/progress', icon: Trophy },
+  { section: 'My progress', label: 'Leaderboard', path: '/leaderboard', icon: Trophy },
+  { section: 'My progress', label: 'Certificates', path: '/certificates', icon: GraduationCap },
+
+  { section: 'Community', label: 'Community', path: '/community', icon: Users },
+  { section: 'Community', label: 'Messages', path: '/messages', icon: MessageSquare },
+
+  { section: 'Account', label: 'Pricing', path: '/pricing', icon: CreditCard },
 ];
 
-const adminNavItems = [
-  { label: 'Admin Dashboard', path: '/admin',               icon: LayoutDashboard },
-  { label: 'Colleges',        path: '/admin/organizations', icon: Users },
-  { label: 'Question Bank',   path: '/admin/questions',     icon: FileText },
-  { label: 'Assessments',     path: '/admin/assessments',   icon: GraduationCap },
-  { label: 'Assignments',     path: '/admin/assignments',   icon: FileText },
-  { label: 'Review Drafts',   path: '/admin/courses/drafts', icon: FileText },
-  { label: 'Modular Learning', path: '/admin/mls',          icon: Layers },
-  { label: 'Manage Courses',  path: '/admin/courses',       icon: BookOpen },
-  { label: 'Manage Students', path: '/admin/students',      icon: Users },
-  { label: 'Messages',        path: '/messages',            icon: MessageSquare },
-  { label: 'Certificates',    path: '/admin/certificates',  icon: GraduationCap },
-  { label: 'Community',       path: '/admin/community',     icon: Users },
-  { label: 'Submissions',     path: '/admin/submissions',   icon: FileText },
-  { label: 'Reports',         path: '/admin/reports',       icon: FileText },
-  { label: 'Roadmaps',        path: '/admin/roadmaps',      icon: Compass },
-  { label: 'Coding Problems', path: '/admin/coding/problems', icon: Terminal },
+const adminNavItems: NavItem[] = [
+  { section: 'Overview', label: 'Admin Dashboard', path: '/admin', icon: LayoutDashboard },
+  { section: 'Overview', label: 'Reports', path: '/admin/reports', icon: FileText },
+
+  { section: 'Colleges & people', label: 'Colleges', path: '/admin/organizations', icon: Users },
+  { section: 'Colleges & people', label: 'Students', path: '/admin/students', icon: Users },
+
+  { section: 'Tests & assignments', label: 'Assignments', path: '/admin/assignments', icon: FileText },
+  { section: 'Tests & assignments', label: 'Assessments', path: '/admin/assessments', icon: GraduationCap },
+  { section: 'Tests & assignments', label: 'Question Bank', path: '/admin/questions', icon: FileText },
+  { section: 'Tests & assignments', label: 'Coding Problems', path: '/admin/coding/problems', icon: Terminal },
+
+  { section: 'Course content', label: 'Courses', path: '/admin/courses', icon: BookOpen },
+  { section: 'Course content', label: 'Review Drafts', path: '/admin/courses/drafts', icon: FileText },
+  { section: 'Course content', label: 'Modular Learning', path: '/admin/mls', icon: Layers },
+  { section: 'Course content', label: 'Roadmaps', path: '/admin/roadmaps', icon: Compass },
+  { section: 'Course content', label: 'Course Submissions', path: '/admin/submissions', icon: FileText },
+  { section: 'Course content', label: 'Certificates', path: '/admin/certificates', icon: GraduationCap },
+
+  { section: 'Community', label: 'Community', path: '/admin/community', icon: Users },
+  { section: 'Community', label: 'Messages', path: '/messages', icon: MessageSquare },
 ];
 
 export type NavItem = {
+  /** Heading the item sits under in the sidebar. */
+  section?: string;
   label: string;
   path: string;
   icon: any;
@@ -116,8 +128,9 @@ function SidebarNav({ items, isCollapsed, onClose }: SidebarNavProps) {
 
   return (
     <nav className="flex-1 flex flex-col gap-1 overflow-y-auto px-3 py-2 scrollbar-hide">
-      {items.map((item) => {
+      {items.map((item, index) => {
         const Icon = item.icon;
+        const startsSection = !!item.section && item.section !== items[index - 1]?.section;
         const isActive =
           location.pathname === item.path ||
           (item.path !== '/dashboard' && item.path !== '/admin' &&
@@ -125,6 +138,13 @@ function SidebarNav({ items, isCollapsed, onClose }: SidebarNavProps) {
         
         return (
           <div key={item.path} className="flex flex-col">
+            {startsSection && (isCollapsed
+              ? index > 0 && <div aria-hidden className="my-2 mx-2 border-t border-border" />
+              : (
+                <p className={cn('px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80', index > 0 ? 'pt-4' : 'pt-1')}>
+                  {item.section}
+                </p>
+              ))}
             <Link
               to={item.path}
               onClick={item.subItems ? undefined : onClose}
@@ -283,16 +303,16 @@ function SidebarContent({ isAdmin, isCollapsed, onToggleCollapse, onClose }: Sid
   const navItems = isAdmin ? adminNavItems
     : normalizeRole(profile?.role) === 'COLLEGE_ADMIN'
       ? [
-          { label: 'College Dashboard', path: '/college/dashboard', icon: LayoutDashboard },
-          { label: 'College Students', path: '/college/students', icon: Users },
-          { label: 'College Faculty', path: '/college/faculty', icon: Users },
-          { label: 'College Questions', path: '/college/questions', icon: FileText },
-          { label: 'College Assessments', path: '/college/assessments', icon: GraduationCap },
-          { label: 'Assignment Scores', path: '/college/assignments', icon: FileText },
+          { section: 'My college', label: 'College Dashboard', path: '/college/dashboard', icon: LayoutDashboard },
+          { section: 'My college', label: 'Students', path: '/college/students', icon: Users },
+          { section: 'My college', label: 'Faculty', path: '/college/faculty', icon: Users },
+          { section: 'My college', label: 'College Questions', path: '/college/questions', icon: FileText },
+          { section: 'My college', label: 'College Assessments', path: '/college/assessments', icon: GraduationCap },
+          { section: 'My college', label: 'Assignment Scores', path: '/college/assignments', icon: FileText },
           ...studentNavItems,
         ]
       : normalizeRole(profile?.role) === 'FACULTY' && profile?.organization_id
-        ? [{ label: 'My Classes', path: '/college/dashboard', icon: Users }, ...studentNavItems]
+        ? [{ section: 'My college', label: 'My Classes', path: '/college/dashboard', icon: Users }, ...studentNavItems]
         : studentNavItems;
   const { isInstallable, installApp } = usePWAInstall();
 
@@ -409,14 +429,14 @@ export function AppLayout({ children, isAdmin: isAdminProp, fullWidth, noFooter 
   const bottomNavItems = isAdmin 
     ? [
         { label: 'Home', path: '/admin', icon: LayoutDashboard },
-        { label: 'Drafts', path: '/admin/courses/drafts', icon: FileText },
+        { label: 'Colleges', path: '/admin/organizations', icon: Users },
+        { label: 'Assignments', path: '/admin/assignments', icon: FileText },
         { label: 'Courses', path: '/admin/courses', icon: BookOpen },
-        { label: 'Students', path: '/admin/students', icon: Users },
       ]
     : [
         { label: 'Home', path: '/dashboard', icon: LayoutDashboard },
         { label: 'Courses', path: '/courses', icon: BookOpen },
-        { label: 'Roadmap', path: '/ai-roadmap', icon: Compass },
+        { label: 'Assignments', path: '/assigned-work', icon: FileText },
         { label: 'Mentor', path: '/ai-mentor', icon: Bot },
       ];
 

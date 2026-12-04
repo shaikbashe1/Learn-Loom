@@ -48,9 +48,9 @@ export default function AssignedWorkPage() {
   }
 
   return (
-    <AppLayout title="Assigned Work">
+    <AppLayout title="Assignments">
       <div className="max-w-container-max mx-auto px-4 md:px-8 py-8 flex flex-col gap-4 w-full">
-        <h1 className="font-display text-2xl font-bold">Assigned work</h1>
+        <h1 className="font-display text-2xl font-bold">Assignments</h1>
         {error ? (
           <div role="alert" className="text-sm text-destructive flex items-center gap-3">
             {error} <Button variant="outline" size="sm" onClick={load}>Retry</Button>
