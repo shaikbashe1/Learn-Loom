@@ -1,5 +1,6 @@
-const CLOUD_NAME = 'nw8kqt5k';
-const UPLOAD_PRESET = 'ml_default';
+// Public identifiers, not secrets. Set both in the host's environment to use your own Cloudinary account.
+const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'nw8kqt5k';
+const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'ml_default';
 
 /**
  * Uploads a file to Cloudinary.
@@ -24,8 +25,10 @@ export async function uploadFile(file: File, folder?: string): Promise<string> {
   });
 
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.error?.message || 'Failed to upload to Cloudinary');
+    const err = await res.json().catch(() => ({}));
+    const message: string = err.error?.message || '';
+    if (/preset/i.test(message)) throw new Error('File uploads are not set up yet. Ask the site admin to enable them.');
+    throw new Error(message || 'The file could not be uploaded.');
   }
 
   const data = await res.json();

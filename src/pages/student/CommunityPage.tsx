@@ -714,9 +714,16 @@ ${isReply ? `Previous replies:\n${threadContext}\n\nStudent query: "${userQuery}
       const mediaList: { file_url: string; file_type: string }[] = [];
 
       // Upload Media
+      // A failed upload must not lose the post: publish the text and say which files were left out.
+      const failedFiles: string[] = [];
       for (const file of newMediaFiles) {
-        const file_url = await uploadFile(file, `forum_attachments/${user.uid}`);
-        mediaList.push({ file_url, file_type: file.type.startsWith('image/') ? 'image' : 'document' });
+        try {
+          const file_url = await uploadFile(file, `forum_attachments/${user.uid}`);
+          mediaList.push({ file_url, file_type: file.type.startsWith('image/') ? 'image' : 'document' });
+        } catch (uploadError) {
+          console.error('Attachment upload failed', uploadError);
+          failedFiles.push(file.name);
+        }
       }
 
       const postDocRef = await addDoc(collection(db, 'forum_posts'), {
@@ -732,7 +739,8 @@ ${isReply ? `Previous replies:\n${threadContext}\n\nStudent query: "${userQuery}
       });
       const data = [{ id: postDocRef.id, title: newTitle.trim(), content: newContent.trim() }];
 
-      toast.success('Post created successfully!');
+      if (failedFiles.length) toast.warning(`Post published without ${failedFiles.join(', ')}. File uploads are not available right now.`);
+      else toast.success('Post published');
       setNewTitle('');
       setNewContent('');
       setNewTags('');
