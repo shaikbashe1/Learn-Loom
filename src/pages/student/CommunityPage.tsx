@@ -11,6 +11,7 @@ import { fetchAIMentorStream } from '@/lib/aiClient';
 import { uploadFile } from '@/lib/uploadFile';
 import { collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
+import { Link } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
 import { renderMarkdown } from '@/lib/markdown';
 import { 
@@ -226,7 +227,7 @@ function ReplyNode({
 // ── Main CommunityPage Component ──────────────────────────────────────────────
 
 export default function CommunityPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -788,12 +789,61 @@ ${threadContext}`;
     }
   };
 
+  // Side-panel figures come from the posts on screen, never from sample data.
+  const myPosts = posts.filter(p => p.user_id === user?.uid);
+  const tagCounts = new Map<string, number>();
+  const authorCounts = new Map<string, { name: string; avatar: string | null; posts: number }>();
+  for (const p of posts) {
+    for (const t of p.tags ?? []) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+    const name = p.profiles?.full_name;
+    if (name) {
+      const entry = authorCounts.get(p.user_id) ?? { name, avatar: p.profiles?.avatar_url ?? null, posts: 0 };
+      entry.posts += 1;
+      authorCounts.set(p.user_id, entry);
+    }
+  }
+  const trendingTags = [...tagCounts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const activeAuthors = [...authorCounts.values()].sort((a, b) => b.posts - a.posts).slice(0, 5);
+  const openComposer = (category: string) => { setNewCategory(category); setComposerOpen(true); };
+  const sharePost = async (post: ForumPost) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/community#post-${post.id}`);
+      toast.success('Link copied');
+    } catch {
+      toast.error('Could not copy the link');
+    }
+  };
+
   return (
     <AppLayout>
-      <div className="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop py-stack-lg w-full flex flex-col lg:flex-row gap-gutter">
-        
-        {/* LEFT COLUMN: Main Feed or Selected Thread Details */}
-        <section className="flex-1 min-w-0 space-y-6">
+      <div className="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop py-stack-lg w-full grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] gap-6 items-start">
+
+        {/* LEFT COLUMN: who you are and shortcuts */}
+        <aside className="hidden lg:flex flex-col gap-4 sticky top-4">
+          <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+            <div className="h-14 bg-primary/10" />
+            <div className="px-4 pb-4 -mt-7">
+              <UserAvatar src={profile?.avatar_url} name={profile?.full_name || ''} size="lg" />
+              <h2 className="text-base font-bold text-foreground mt-2 break-words">{profile?.full_name || 'Your profile'}</h2>
+              <p className="text-xs text-muted-foreground break-words">
+                {[profile?.branch, profile?.college_name].filter(Boolean).join(' · ') || profile?.bio || 'Add details to your profile'}
+              </p>
+              <Link to="/profile" className="inline-block mt-2 text-xs font-semibold text-primary hover:underline">View profile</Link>
+            </div>
+            <dl className="border-t border-border px-4 py-3 text-xs space-y-1.5">
+              <div className="flex justify-between"><dt className="text-muted-foreground">Your posts in this feed</dt><dd className="font-bold text-primary">{myPosts.length}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Likes on your posts</dt><dd className="font-bold text-primary">{myPosts.reduce((n, p) => n + (p.upvotes || 0), 0)}</dd></div>
+            </dl>
+          </div>
+          <nav aria-label="Shortcuts" className="bg-card border border-border rounded-2xl shadow-sm p-2 flex flex-col text-sm">
+            {[['Messages', '/messages'], ['Assignments', '/assigned-work'], ['Leaderboard', '/leaderboard'], ['Courses', '/courses']].map(([label, to]) => (
+              <Link key={to} to={to} className="px-3 py-2 rounded-lg text-foreground hover:bg-muted/60 font-medium">{label}</Link>
+            ))}
+          </nav>
+        </aside>
+
+        {/* MIDDLE COLUMN: Main Feed or Selected Thread Details */}
+        <section className="min-w-0 space-y-4">
           
           {selectedPost ? (
             /* DETAILED THREAD VIEW */
@@ -1020,116 +1070,149 @@ ${threadContext}`;
           ) : (
             /* FEED LIST VIEW */
             <div className="space-y-4">
-              
-              {/* Header Control panel */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-card border border-border rounded-2xl p-4 shadow-sm select-none">
-                <div className="flex gap-2 w-full sm:w-auto overflow-x-auto scrollbar-hide py-1">
+
+              {/* Start a post */}
+              {user && (
+                <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <UserAvatar src={profile?.avatar_url} name={profile?.full_name || ''} size="md" />
+                    <button
+                      type="button"
+                      onClick={() => setComposerOpen(true)}
+                      className="flex-1 text-left h-11 px-4 rounded-full border border-border text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+                    >
+                      Start a post
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap justify-around gap-1 mt-3">
+                    {(['doubt', 'general', 'challenge', 'study-group'] as const).map(cat => {
+                      const Icon = CAT_DETAILS[cat].icon;
+                      return (
+                        <button key={cat} type="button" onClick={() => openComposer(cat)} className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors">
+                          <Icon className="w-4 h-4 text-primary" /> {cat === 'doubt' ? 'Ask a doubt' : CAT_DETAILS[cat].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Filters */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex gap-2 overflow-x-auto scrollbar-hide" role="group" aria-label="Filter posts">
                   {['all', 'doubt', 'general', 'challenge', 'study-group'].map(cat => (
                     <button
                       key={cat}
+                      type="button"
+                      aria-pressed={categoryFilter === cat}
                       onClick={() => setCategoryFilter(cat)}
                       className={cn(
-                        "px-3.5 py-1.5 rounded-xl border text-xs font-semibold uppercase tracking-wider transition-all shrink-0",
-                        categoryFilter === cat 
-                          ? 'bg-primary/10 text-primary border-primary/20 font-bold' 
-                          : 'bg-card text-muted-foreground border-border hover:border-primary/20'
+                        'px-3 h-8 rounded-full border text-xs font-semibold transition-colors shrink-0',
+                        categoryFilter === cat ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-muted-foreground border-border hover:text-foreground'
                       )}
                     >
-                      {cat === 'all' ? 'All Feed' : CAT_DETAILS[cat]?.label}
+                      {cat === 'all' ? 'All' : CAT_DETAILS[cat]?.label}
                     </button>
                   ))}
                 </div>
-
-                <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-2">
                   <div className="relative flex-1 sm:flex-initial">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                    <input 
-                      type="text" 
-                      placeholder="Search feed..." 
+                    <input
+                      type="search"
+                      aria-label="Search posts"
+                      placeholder="Search posts"
                       value={search}
                       onChange={e => setSearch(e.target.value)}
-                      className="pl-9 pr-4 py-1.5 bg-muted/40 border border-border rounded-xl text-xs text-foreground focus:outline-none focus:border-primary w-full sm:w-48"
+                      className="pl-9 pr-3 h-8 bg-card border border-border rounded-full text-xs text-foreground focus:outline-none focus:border-primary w-full sm:w-44"
                     />
                   </div>
-
-                  <select 
-                    value={sortBy} 
-                    onChange={e => setSortBy(e.target.value as any)}
-                    className="bg-card border border-border rounded-xl text-xs text-foreground py-1.5 px-3 focus:outline-none focus:border-primary font-semibold cursor-pointer"
-                  >
-                    <option value="latest">Latest</option>
-                    <option value="popular">Popular</option>
-                  </select>
+                  <label className="text-xs text-muted-foreground flex items-center gap-1 whitespace-nowrap">
+                    Sort by
+                    <select
+                      value={sortBy}
+                      onChange={e => setSortBy(e.target.value as any)}
+                      className="bg-transparent text-xs text-foreground font-semibold focus:outline-none cursor-pointer"
+                    >
+                      <option value="latest">Latest</option>
+                      <option value="popular">Top</option>
+                    </select>
+                  </label>
                 </div>
               </div>
 
-              {/* Feed List Cards */}
+              {/* Feed */}
               {loading ? (
                 <div className="space-y-4">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Loading key={i} variant="skeleton" className="h-32 w-full rounded-2xl" />
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Loading key={i} variant="skeleton" className="h-40 w-full rounded-2xl" />
                   ))}
                 </div>
               ) : posts.length === 0 ? (
-                <div className="text-center py-20 border border-dashed border-border rounded-2xl bg-card text-muted-foreground select-none">
-                  <MessageSquare className="w-12 h-12 opacity-30 mx-auto mb-4" />
-                  <p className="text-sm font-bold text-foreground">No posts found in feed</p>
-                  <p className="text-xs mt-1 max-w-xs mx-auto leading-normal">Try adjusting your filters, searching for something else, or creating a new post.</p>
+                <div className="text-center py-16 border border-dashed border-border rounded-2xl bg-card">
+                  <MessageSquare className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
+                  <p className="text-sm font-bold text-foreground">No posts here yet</p>
+                  <p className="text-xs text-muted-foreground mt-1">Change the filter or start the first post.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {posts.map(post => {
                     const CatIcon = CAT_DETAILS[post.category]?.icon || MessageSquare;
+                    const image = post.media?.find(m => m.file_type === 'image');
+                    const isMine = post.user_id === user?.uid;
                     return (
-                      <div 
-                        key={post.id}
-                        onClick={() => handleSelectPost(post)}
-                        className="bg-card border border-border hover:border-primary/25 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer flex flex-col gap-3 group"
-                      >
-                        <div className="flex items-center justify-between gap-4 select-none">
-                          <div className="flex items-center gap-3">
-                            <UserAvatar src={post.profiles?.avatar_url} name={post.profiles?.full_name || ''} size="sm" />
-                            <div>
-                              <h5 className="text-xs font-bold text-foreground leading-none group-hover:text-primary transition-colors">{post.profiles?.full_name ?? 'Community Member'}</h5>
-                              <span className="text-[9px] text-muted-foreground">{formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}</span>
+                      <article key={post.id} id={`post-${post.id}`} className="bg-card border border-border rounded-2xl shadow-sm">
+                        <header className="flex items-start justify-between gap-3 p-4 pb-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <UserAvatar src={post.profiles?.avatar_url} name={post.profiles?.full_name || ''} size="md" />
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-foreground truncate">{post.profiles?.full_name ?? 'Community member'}</p>
+                              <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                                {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                                <span aria-hidden>·</span>
+                                <span className="inline-flex items-center gap-1"><CatIcon className="w-3 h-3" /> {CAT_DETAILS[post.category]?.label ?? post.category}</span>
+                                {post.is_pinned && <span className="font-semibold text-amber-600">· Pinned</span>}
+                              </p>
                             </div>
                           </div>
+                          {user && !isMine && (
+                            <button type="button" onClick={(e) => handleFollowAuthor(post, e)} className="text-sm font-semibold text-primary hover:underline shrink-0">
+                              {post.author_is_followed ? 'Following' : '+ Follow'}
+                            </button>
+                          )}
+                        </header>
 
-                          <div className="flex items-center gap-2">
-                            {post.is_pinned && (
-                              <span className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[8px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Pinned</span>
-                            )}
-                            <span className={cn("text-[9px] font-bold px-2 py-0.5 rounded-md border flex items-center gap-1 uppercase tracking-wider", CAT_DETAILS[post.category]?.color)}>
-                              <CatIcon className="w-3 h-3" />
-                              {CAT_DETAILS[post.category]?.label}
-                            </span>
-                          </div>
+                        <button type="button" onClick={() => handleSelectPost(post)} className="block w-full text-left px-4 pb-3">
+                          <h3 className="text-base font-bold text-foreground break-words">{post.title}</h3>
+                          <p className="text-sm text-muted-foreground line-clamp-3 mt-1 break-words">{stripMarkdown(post.content)}</p>
+                          {post.tags.length > 0 && (
+                            <p className="text-xs font-semibold text-primary mt-2 break-words">{post.tags.slice(0, 4).map(t => `#${t}`).join('  ')}</p>
+                          )}
+                        </button>
+
+                        {image && (
+                          <button type="button" onClick={() => handleSelectPost(post)} className="block w-full" aria-label="Open post">
+                            <img src={image.file_url} alt="" loading="lazy" className="w-full max-h-96 object-cover border-y border-border" />
+                          </button>
+                        )}
+
+                        <p className="px-4 py-2 text-xs text-muted-foreground flex justify-between">
+                          <span>{post.upvotes || 0} {post.upvotes === 1 ? 'like' : 'likes'}</span>
+                          <span>{post.reply_count || 0} {post.reply_count === 1 ? 'comment' : 'comments'}</span>
+                        </p>
+
+                        <div className="grid grid-cols-3 border-t border-border px-2 py-1">
+                          <button type="button" aria-pressed={!!post.user_voted} onClick={() => handleVotePost(post, 'like')} className={cn('flex items-center justify-center gap-2 h-10 rounded-lg text-sm font-semibold hover:bg-muted/60 transition-colors', post.user_voted ? 'text-primary' : 'text-muted-foreground')}>
+                            <ThumbsUp className="w-4 h-4" /> {post.user_voted ? 'Liked' : 'Like'}
+                          </button>
+                          <button type="button" onClick={() => handleSelectPost(post)} className="flex items-center justify-center gap-2 h-10 rounded-lg text-sm font-semibold text-muted-foreground hover:bg-muted/60 transition-colors">
+                            <MessageSquare className="w-4 h-4" /> Comment
+                          </button>
+                          <button type="button" onClick={() => sharePost(post)} className="flex items-center justify-center gap-2 h-10 rounded-lg text-sm font-semibold text-muted-foreground hover:bg-muted/60 transition-colors">
+                            <Share2 className="w-4 h-4" /> Share
+                          </button>
                         </div>
-
-                        <div className="space-y-1">
-                          <h4 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors leading-snug">{post.title}</h4>
-                          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                            {stripMarkdown(post.content)}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-3 border-t border-border/40 select-none flex-wrap gap-3">
-                          <div className="flex items-center gap-3">
-                            <span className="text-[10px] font-bold text-muted-foreground flex items-center gap-1">
-                              <ThumbsUp className="w-3.5 h-3.5 text-primary" /> {post.upvotes} Upvotes
-                            </span>
-                            <span className="text-[10px] font-bold text-muted-foreground flex items-center gap-1">
-                              <MessageSquare className="w-3.5 h-3.5 text-chart-4" /> {post.reply_count} Replies
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            {post.tags.slice(0, 3).map(t => (
-                              <span key={t} className="bg-muted text-muted-foreground border border-border text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">#{t}</span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
+                      </article>
                     );
                   })}
                 </div>
@@ -1138,73 +1221,53 @@ ${threadContext}`;
           )}
         </section>
 
-        {/* RIGHT COLUMN: Sidebar (Compose trigger, guidelines, hot topics) */}
-        <aside className="w-full lg:w-[320px] shrink-0 space-y-6">
-          
-          {/* Ask a Question CTA */}
-          {user && !selectedPost && (
-            <button 
-              onClick={() => setComposerOpen(true)}
-              className="w-full bg-primary hover:opacity-90 text-primary-foreground font-bold text-xs py-3.5 rounded-2xl transition-all shadow-md flex justify-center items-center gap-2 select-none min-h-[44px]"
-            >
-              <Plus className="w-4.5 h-4.5" /> Start a Discussion
-            </button>
-          )}
-
-          {/* Discussion Guidelines */}
-          <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-4 select-none">
-            <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
-              <Globe className="w-4 h-4 text-primary" /> Community Rules
-            </h4>
-            <ul className="space-y-2.5 text-[11px] text-muted-foreground leading-relaxed">
-              <li className="flex gap-2"><span className="text-primary font-bold">1.</span> Be polite and supportive to peers.</li>
-              <li className="flex gap-2"><span className="text-primary font-bold">2.</span> Keep questions clear and descriptive.</li>
-              <li className="flex gap-2"><span className="text-primary font-bold">3.</span> Paste error logs or code in code blocks.</li>
-              <li className="flex gap-2"><span className="text-primary font-bold">4.</span> Mention @loomie for automated AI help.</li>
-            </ul>
+        {/* RIGHT COLUMN: what is being talked about */}
+        <aside className="hidden xl:flex flex-col gap-4 sticky top-4">
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+            <h2 className="text-base font-bold text-foreground mb-3">Trending topics</h2>
+            {trendingTags.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Topics appear here once posts carry tags.</p>
+            ) : (
+              <ul className="space-y-2.5">
+                {trendingTags.map(([tag, count]) => (
+                  <li key={tag}>
+                    <button type="button" onClick={() => { setSearch(tag); setSelectedPost(null); }} className="text-left w-full group">
+                      <span className="block text-sm font-semibold text-foreground group-hover:text-primary break-words">#{tag}</span>
+                      <span className="block text-xs text-muted-foreground">{count} {count === 1 ? 'post' : 'posts'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
-          {/* Hot Topics / Tags */}
-          <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-4 select-none">
-            <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
-              <Flame className="w-4 h-4 text-chart-3" /> Trending Topics
-            </h4>
-            <div className="flex flex-wrap gap-2">
-              {['react', 'typescript', 'firebase', 'nextjs', 'tailwind', 'ai-agents', 'graphql'].map(t => (
-                <button 
-                  key={t}
-                  onClick={() => { setSearch(t); setSelectedPost(null); }}
-                  className="bg-muted hover:bg-primary/10 hover:text-primary hover:border-primary/25 border border-border text-muted-foreground text-[10px] font-semibold px-2.5 py-1 rounded-lg uppercase tracking-wider transition-all"
-                >
-                  #{t}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Top Contributors */}
-          <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-4 select-none">
-            <h4 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
-              <Award className="w-4.5 h-4.5 text-primary" /> Top Contributors
-            </h4>
-            <div className="space-y-3.5">
-              {[
-                { name: 'Yogesh K.', xp: '14,250 XP', avatar: null },
-                { name: 'Alex M.', xp: '11,800 XP', avatar: null },
-                { name: 'Sarah T.', xp: '9,450 XP', avatar: null },
-              ].map((c, idx) => (
-                <div key={idx} className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <UserAvatar src={c.avatar} name={c.name} size="sm" />
-                    <div>
-                      <h5 className="text-[11px] font-bold text-foreground leading-none">{c.name}</h5>
-                      <span className="text-[9px] text-muted-foreground mt-0.5 inline-block">{c.xp}</span>
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+            <h2 className="text-base font-bold text-foreground mb-3">Most active in this feed</h2>
+            {activeAuthors.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No posts yet.</p>
+            ) : (
+              <ul className="space-y-3">
+                {activeAuthors.map(a => (
+                  <li key={a.name} className="flex items-center gap-3">
+                    <UserAvatar src={a.avatar} name={a.name} size="sm" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate">{a.name}</p>
+                      <p className="text-xs text-muted-foreground">{a.posts} {a.posts === 1 ? 'post' : 'posts'}</p>
                     </div>
-                  </div>
-                  <span className="text-xs font-extrabold text-primary">#{idx + 1}</span>
-                </div>
-              ))}
-            </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+            <h2 className="text-base font-bold text-foreground mb-2">Community rules</h2>
+            <ol className="list-decimal pl-4 space-y-1.5 text-xs text-muted-foreground">
+              <li>Be polite and supportive.</li>
+              <li>Ask clear, specific questions.</li>
+              <li>Put code and error messages in code blocks.</li>
+              <li>Mention @loomie for AI help.</li>
+            </ol>
           </div>
         </aside>
 
